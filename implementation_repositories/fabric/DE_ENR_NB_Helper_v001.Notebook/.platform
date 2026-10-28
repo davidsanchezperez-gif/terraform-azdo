@@ -1,0 +1,14 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "DE_ENR_NB_Helper_v001",
+    "description": "Helper"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "937b05d5-6cd4-a926-4d2f-aa434c2c1016"
+  }
+}
+
+

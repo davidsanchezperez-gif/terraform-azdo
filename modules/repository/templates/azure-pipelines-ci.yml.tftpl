@@ -1,0 +1,71 @@
+# Auto-generated starter CI pipeline for ${display_name}.
+# Mirrors the pre-apply control sequence in
+# SDG_Fabric_Automation.pdf §6 "Pipeline controls -> including SonarQube".
+# Owned/maintained pattern: SDG may extend stages/steps for
+# project-specific needs; the quality-gate thresholds themselves are
+# defined and provided by the DSI Platform team (SDG consumes them).
+
+trigger: none
+
+pr:
+  branches:
+    include:
+      - ${default_branch}
+
+pool:
+  name: ${agent_pool_name}
+
+variables:
+  - group: ${variable_group_name}
+
+stages:
+  - stage: Validate
+    displayName: "Validate & quality gate"
+    jobs:
+      - job: PreApplyChecks
+        displayName: "Pre-apply checks (schema, fmt, validate, policy-as-code)" # SonarQube pending
+        steps:
+          - checkout: self
+
+          - script: |
+              echo "1/5 config.yaml schema validation"
+              python3 scripts/validate_config.py --config config/examples/config.yaml \
+                --schema config/schema/config.schema.json
+            displayName: "1. config.yaml schema validation"
+
+          - script: |
+              echo "2/5 terraform fmt -check && terraform validate"
+              terraform fmt -check -recursive
+              terraform init -backend=false
+              terraform validate
+            displayName: "2. terraform fmt / validate"
+
+          # TODO: enable once SonarQube is configured.
+          # - task: SonarQubePrepare@6
+          #   displayName: "3. SonarQube analysis (prepare)"
+          #   inputs:
+          #     SonarQube: "$${sonarqube_service_connection}"
+          #     scannerMode: "CLI"
+          #
+          # - task: SonarQubeAnalyze@6
+          #   displayName: "3. SonarQube analysis (run)"
+          #
+          # - task: SonarQubePublish@6
+          #   displayName: "3. SonarQube quality gate"
+          #   inputs:
+          #     pollingTimeoutSec: "300"
+
+          - script: |
+              echo "4/5 policy-as-code checks (naming, tags, ownership, out-of-scope resources)"
+              python3 scripts/policy_checks.py --path .
+            displayName: "4. Policy-as-code checks"
+
+          - script: |
+              echo "5/5 plan is generated and attached for reviewer visibility"
+              terraform plan -out=tfplan -input=false
+              terraform show -json tfplan > plan.json
+            displayName: "5. Visible & approved plan (published as a pipeline artifact)"
+
+          - publish: plan.json
+            artifact: terraform-plan
+            displayName: "Publish plan for PR review"

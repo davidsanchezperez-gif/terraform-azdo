@@ -1,0 +1,85 @@
+# Source of truth for the AZDO artifacts of fabric-glb-automation-sdg.
+# Validated against config/schema/config.schema.json (scripts/validate_config.py).
+
+schema_version: "1.0"
+
+projects:
+  fabric_glb_automation_sdg:
+    display_name: "Fabric GLB Automation SDG"
+    layer: dda
+    technical_owner: "david.sanchezperez@novobanco.pt"
+    business_owner: "product.owner@novobanco.pt" # [TO CONFIRM]
+    target_environments: ["DEV"]
+
+    repository:
+      name: "fabric-glb-automation-sdg"
+      default_branch: "main"
+      initial_folders: ["fabric", "devops"]
+      scaffold:
+        branch: "feature/fet-1"
+        source_dir: "implementation_repositories"
+        pipelines:
+          # Old names kept on purpose: cannot be deleted (no permission),
+          # so they stay alongside the renamed ones below instead of
+          # being destroyed by Terraform.
+          - name: "fabric-glb-automation-sdg-ci"
+            yaml_path: "devops/azdo-fabric-main-build.yml"
+          - name: "fabric-glb-automation-sdg-pr"
+            yaml_path: "devops/azdo-fabric-main-build-pr.yml"
+          - name: "fabric-glb-automation-sdg-cd"
+            yaml_path: "devops/azdo-fabric-main-release.yml"
+          - name: "fabric-glb-automation-sdg-main-build"
+            yaml_path: "devops/azdo-fabric-main-build.yml"
+          - name: "fabric-glb-automation-sdg-pr-code-review"
+            yaml_path: "devops/azdo-fabric-main-build-pr.yml"
+          - name: "fabric-glb-automation-sdg-main-release"
+            yaml_path: "devops/azdo-fabric-main-release.yml"
+
+    branch_policy:
+      branch: "develop" # main already has these policies via an inherited/project-level policy; avoid the duplicate-policy rejection
+      min_reviewers: 2
+      require_codeowners: true
+      block_direct_push_to_main: true
+      squash_merge_only: true
+      require_comment_resolution: true
+      contributors_group_descriptor: null # [TO CONFIRM with DSI Platform/IAM]
+      codeowners_emails:
+        - "david.sanchezperez@novobanco.pt"
+
+    variable_group_test:
+      name: "fabric-glb-automation-sdg-vg-test"
+      variables:
+        environment: "DEV"
+        hello: "world"
+
+    # pipeline:
+    #   ci:
+    #     yaml_path: "pipelines/azure-pipelines-ci.yml"
+    #     agent_pool: "fabric-default-agent-pool"
+    #     # sonarqube_service_connection: "DDA-sqbe"
+    #   cd:
+    #     yaml_path: "pipelines/azure-pipelines-cd.yml"
+
+    # variable_group:
+    #   key_vault: "kv://kv-bdso-data-csp-{env}-01" # [TO CONFIRM] real Key Vault
+    #   secrets:
+    #     - "fabric-spn-client-id"
+    #     - "fabric-spn-client-secret"
+    #     # - "sonarqube-token"
+    #   allow_access: false
+
+    # service_connection:
+    #   auth_scheme: "WorkloadIdentityFederation"
+    #   azure_subscription_name: "TO-CONFIRM" # [TO CONFIRM with DSI Platform]
+    #   client_id:
+    #     DEV: "00000000-0000-0000-0000-000000000000" # [TO CONFIRM] DSI-issued SPN client id
+
+    # environments:
+    #   DEV: {}
+
+    # cross_workspace_links:
+    #   # Workspace "DDA DEV Fabric Automation SDG" is declared in dda-iac-terraform-fabric.
+    #   - direction: consumes
+    #     target_layer: dda-fabric
+    #     target_project: data-points-model
+    #     target_artifact: "fabric_workspace.DEV"

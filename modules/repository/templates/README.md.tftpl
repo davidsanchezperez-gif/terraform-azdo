@@ -1,0 +1,37 @@
+# ${display_name}
+
+> Scaffolded automatically by `dda-iac-terraform-azdo`. Do not edit
+> repository settings, branch policies or pipeline definitions
+> directly in the Azure DevOps UI — they are managed as code and
+> any manual change will be reverted on the next `terraform apply`
+> (see "Source of truth and drift management" in the DDA/DSI
+> governance agreement).
+
+## Ownership
+
+| Role             | Contact               |
+|------------------|------------------------|
+| Technical owner  | ${technical_owner}     |
+| Business owner   | ${business_owner}      |
+| ITSM ticket      | ${itsm_ticket}          |
+
+## Environments
+
+Target environments for this project: ${environments}
+
+## Contribution workflow
+
+1. Create a feature/develop/hotfix branch.
+2. Push your changes and open a Pull Request against `${default_branch}`.
+3. At least **${min_reviewers}** reviewer(s) other than the author must
+   approve. Self-approval is disabled.
+4. The CI pipeline (`${ci_yaml_path}`) runs automatically: schema
+   validation, `terraform fmt -check` / `terraform validate` (or the
+   equivalent linters), <!-- SonarQube quality gate ($${sonarqube_service_connection}), -->
+   and policy-as-code checks. The pipeline must pass before merge.
+5. On merge, the CD pipeline (`${cd_yaml_path}`) promotes the change
+   through the configured environments, with a named-approver gate
+   before Production.
+
+Direct pushes to `${default_branch}` are blocked; every change goes
+through the reviewed, gated path above.

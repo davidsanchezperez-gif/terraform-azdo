@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "DE_ENR_NB_EW_CREATETABLES"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "5e79c1a8-0310-b33f-4f8c-223d59e1d999"
+  }
+}

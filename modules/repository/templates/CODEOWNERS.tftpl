@@ -1,0 +1,5 @@
+# Enforced by the "require CODEOWNERS reviewer" branch policy.
+# One entry per line: <path-pattern> <owner-emails...>
+%{ for email in codeowners_emails ~}
+*  ${email}
+%{ endfor ~}

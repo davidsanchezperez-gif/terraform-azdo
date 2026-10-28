@@ -1,0 +1,38 @@
+configuration:
+  #keyvault identification
+  keyvault:
+    - name: enr_keyvault                                    # name of the url
+      url: https://kv-bdso-data-enr-dev-01.vault.azure.net/ # Url of the keyvault
+
+  #define custom monitoring SDK keys
+  monitoring:
+    workspace_id:
+      keyvault:                               # get data from keyvault
+        name: enr_keyvault                    # name of the keyvault
+        key_name : log-analytics-workspace-id # keyvault key name
+    access_key:
+      keyvault:                               # get data from keyvault
+        name: enr_keyvault                    # name of the keyvault
+        key_name : log-analytics-primary-key  # keyvault key name
+    init_file: '/lakehouse/default/Files/custom_monitoring_analytics.ini' #location of the monitoring ini
+    log_table_name: NBWorkerFactoryQualityMetrics #name of the Log Analytics Table                
+
+  
+  #define purview SDK keys
+  data_governance:
+    tenant_id:
+      keyvault:                                   # get data from keyvault
+        name: enr_keyvault                        # name of the keyvault
+        key_name: tenant-id                      # keyvault key name
+    client_id:
+      keyvault:                                   
+        name: enr_keyvault                        
+        key_name: sp-purview-fabric-client-id                           
+    client_secret:
+      keyvault:                                     
+        name: enr_keyvault                          
+        key_name: sp-purview-fabric-client-secret                       
+    client_name: 
+      keyvault:                               
+        name: enr_keyvault                    
+        key_name: sp-purview-fabric-client-name                       

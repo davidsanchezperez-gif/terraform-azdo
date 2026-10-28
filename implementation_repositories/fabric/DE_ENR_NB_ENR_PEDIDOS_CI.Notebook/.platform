@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "DE_ENR_NB_ENR_PEDIDOS_CI"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "e1f9a409-c392-b63d-474e-e88541668401"
+  }
+}

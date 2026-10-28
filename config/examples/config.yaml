@@ -1,0 +1,88 @@
+# config.yaml - declarative source of truth for this project's AZDO
+# artifacts (SDG_Fabric_Automation.pdf §8 "config.yaml contract").
+#
+# Validated against config/schema/config.schema.json before every
+# plan (scripts/validate_config.py). Add one entry under `projects`
+# per onboarded data/application project -- each gets the same
+# bundle: a Git repository, branch policies, a CI + CD pipeline, one
+# service connection + variable group per target environment, and
+# one AZDO Environment (with an approval gate where declared).
+#
+# This example models the RefData pilot referenced in the DDA
+# planning deck ("POC: Workspace ENR_RefData_DEV/QA/PRD").
+
+schema_version: "1.0"
+
+projects:
+  enr_refdata:
+    display_name: "ENR RefData"
+    layer: dda
+    technical_owner: "cloud.architect@sdggroup.com"
+    business_owner: "product.owner@novobanco.pt"
+    itsm_ticket: "REQ0012345" # [TO CONFIRM] replace with the real ITSM ticket once raised
+    target_environments: ["DEV", "QUA", "PRD"]
+
+    repository:
+      name: "enr-refdata"
+      default_branch: "main"
+      initial_folders: ["src", "pipelines", "tests"]
+
+    branch_policy:
+      min_reviewers: 2
+      require_codeowners: true
+      block_direct_push_to_main: true
+      squash_merge_only: true
+      require_comment_resolution: true
+      contributors_group_descriptor: null # [TO CONFIRM with DSI Platform/IAM] AZDO group descriptor to restrict
+      codeowners_emails:
+        - "cloud.architect@sdggroup.com"
+
+    pipeline:
+      ci:
+        yaml_path: "pipelines/azure-pipelines-ci.yml"
+        agent_pool: "fabric-default-agent-pool"
+        # sonarqube_service_connection: "DDA-sqbe"
+      cd:
+        yaml_path: "pipelines/azure-pipelines-cd.yml"
+
+    variable_group:
+      key_vault: "kv://kv-bdso-data-csp-{env}-01"
+      secrets:
+        - "fabric-spn-client-id"
+        - "fabric-spn-client-secret"
+        # - "sonarqube-token"
+      allow_access: false
+
+    service_connection:
+      auth_scheme: "WorkloadIdentityFederation"
+      azure_subscription_name: "TO-CONFIRM" # [TO CONFIRM with DSI Platform]
+      client_id:
+        DEV: "00000000-0000-0000-0000-000000000000" # [TO CONFIRM] DSI-issued SPN client id per environment
+        QUA: "00000000-0000-0000-0000-000000000000"
+        PRD: "00000000-0000-0000-0000-000000000000"
+
+    environments:
+      DEV: {}
+      QUA: {}
+      PRD:
+        approvers:
+          # [TO CONFIRM] named subset of DSI Platform team, reviewed
+          # quarterly (§4). Illustrative placeholder only: Azure DevOps'
+          # azuredevops_check_approval.approvers requires each entry to
+          # be the approver's real AZDO/Azure AD identity descriptor or
+          # object ID (e.g. "aad.M2JmMjY4NmQ...", a GUID) -- a plain
+          # email string is schema-valid but will NOT resolve as an
+          # approver at apply time. See docs/DECISIONS_LOG.md D-10.
+          - "aad.<object-id-of-dsi.platform.lead@sdggroup.com>"
+        min_approvers: 1
+
+    cross_workspace_links:
+      # Declares, on the AZDO side, the Fabric workspace this
+      # project's pipelines are expected to deploy into. The Fabric
+      # side (dda-iac-terraform-fabric) must declare the mirrored
+      # "provides" link before the pipeline is authorized to bind to
+      # it (§8 "Cross-workspace links").
+      - direction: consumes
+        target_layer: dda-fabric
+        target_project: enr_refdata
+        target_artifact: "fabric_workspace.DEV"

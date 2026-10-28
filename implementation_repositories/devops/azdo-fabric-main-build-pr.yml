@@ -1,0 +1,52 @@
+name: pr-code-quality
+trigger: none
+
+pr:
+- main
+- develop
+
+
+resources:
+    repositories:
+    -   repository: global-support
+        type: git
+        name: Fabric Workspaces/fabric-global-cicd
+        ref: main
+pool:
+    name: fabric-default-agent-pool
+variables:
+-   name: sonarqube_on
+    value: true
+-   name: unit_tests_on
+    value: false
+-   name: is_develop_branch
+    value: ${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/develop') }}
+-   name: is_framework_repo
+    value: true
+-   name: copy_configs
+    value: true
+-   name: copy_orquestration_files
+    value: true
+-   name: has_environment
+    value: true
+-   name: aggregationEnabled
+    value: true
+-   group: fabric-common-deployment
+-   group: fabric-common-glb-automation-sdg-deployment
+-   group: fabric-glb-automation-sdg-deployment
+stages:
+-   template: templates/extra_code_quality.yml@global-support
+    parameters:
+        stageName: extra_validations
+        stageDisplayName: Code Quality - Extra Validations
+        globalSupportRepoAlias: global-support
+        verificationOutputPath: $(Build.ArtifactStagingDirectory)/verification-results
+        yamlSourceDir: $(Agent.BuildDirectory)/current-repo/configs/yamls
+        pythonSourceDir: $(Agent.BuildDirectory)/current-repo/code
+        excludedYamlFiles: '**/_deprecated/**,worker_global_configuration.yaml'
+        sonarServiceConnection: DDA-sqbe
+        sonarProjectKey: $(sonarqubeProjectKey)
+        cliProjectName: $(sonarqubeProjectName)
+        sonarqube_on: true
+        aggregationEnabled: ${{variables.aggregationEnabled}}
+        sonarSources: fabric,configs,orquestrator,extracted_sql

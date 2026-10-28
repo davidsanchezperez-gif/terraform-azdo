@@ -1,0 +1,35 @@
+trigger: none
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: Release
+      source: fabric-glb-automation-sdg-main-build
+      trigger:
+        branches:
+          include:
+            - main
+
+  repositories:
+    - repository: global-support
+      type: git
+      name: Fabric Workspaces/fabric-global-cicd
+      ref: refs/heads/main
+
+variables:
+  - name: is_framework_repo
+    value: true
+  - group: fabric-common-deployment
+  - group: fabric-common-glb-automation-sdg-deployment
+  - group: fabric-glb-automation-sdg-deployment
+
+pool:
+  name: fabric-default-agent-pool
+
+lockBehavior: sequential
+stages:
+-   template: templates/fabric_release.yml@global-support
+    parameters:
+        environment: 'fabric-approval-glb-automation-sdg'
+        testing_config_file: $(Pipeline.Workspace)/Release/Release/yamls/NB-tests/config.yml
+        run_functional_testing: false

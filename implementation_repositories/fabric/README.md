@@ -1,0 +1,1 @@
+Folder /fabric is needed for the Fabric Workspaces Git integration.

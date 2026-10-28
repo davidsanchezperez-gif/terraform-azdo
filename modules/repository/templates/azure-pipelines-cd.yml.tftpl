@@ -1,0 +1,43 @@
+# Auto-generated starter CD/promotion pipeline for ${display_name}.
+# Deployment gates (in particular the named-approver gate before
+# Production) are configured on the Azure DevOps Environment objects
+# themselves (see modules/environment), not in this YAML -- the
+# `environment:` reference below is what activates them. Environment
+# names are computed once in the root module (modules/naming) so this
+# file and the actual Environment objects always agree.
+# Mirrors SDG_Fabric_Automation.pdf §6C.2 "Production deployment
+# prerequisites".
+
+trigger:
+  branches:
+    include:
+      - ${default_branch}
+
+pool:
+  name: ${agent_pool_name}
+
+variables:
+  - group: ${variable_group_name}
+
+stages:
+%{ for env_code, environment_name in environment_names ~}
+  - stage: Deploy_${env_code}
+    displayName: "Deploy to ${env_code}"
+    jobs:
+      - deployment: Deploy_${env_code}
+        displayName: "Promote to ${env_code}"
+        environment: "${environment_name}"
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                - script: |
+                    echo "Post-deployment smoke tests for ${env_code}"
+                    python3 scripts/smoke_tests.py --environment ${env_code}
+                  displayName: "Smoke tests (${env_code})"
+                - script: |
+                    echo "Permission validation for ${env_code}"
+                    python3 scripts/permission_validation.py --environment ${env_code}
+                  displayName: "Permission validation (${env_code})"
+%{ endfor ~}
