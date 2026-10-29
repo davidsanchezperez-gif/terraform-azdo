@@ -62,6 +62,19 @@
                 "branch": { "type": "string", "description": "Branch the scaffold files are committed to." },
                 "source_dir": { "type": "string", "description": "Path, relative to the repo root, of the local folder mirrored into the target repository (excludes binary files, e.g. .whl)." },
                 "pipelines_branch": { "type": "string", "description": "Branch the build definitions read their YAML from. Defaults to `branch`; switch to the default branch once the YAML has been merged." },
+                "parameters": {
+                  "type": "object",
+                  "description": "Values rendered into the *.tftpl files under source_dir (the .tftpl suffix is dropped when pushed).",
+                  "additionalProperties": false,
+                  "properties": {
+                    "agent_pool": { "type": "string" },
+                    "variable_groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Variable groups every pipeline references, in order." },
+                    "approval_environment": { "type": "string", "description": "Name of an existing AZDO Environment (shared approver group) used by the release pipeline." },
+                    "build_pipeline_name": { "type": "string", "description": "Build pipeline the release pipeline consumes." },
+                    "sonar_service_connection": { "type": "string" },
+                    "key_vault_url": { "type": "string", "pattern": "^https://.+\\.vault\\.azure\\.net/?$" }
+                  }
+                },
                 "pipelines": {
                   "type": "array",
                   "description": "Build definitions created from YAML files already pushed under devops/ (one per entry, pointed at `scaffold.branch`).",

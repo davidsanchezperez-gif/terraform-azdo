@@ -52,11 +52,29 @@ resource "azuredevops_git_repository_branch" "feature_fet_1" {
 # to edit this list by hand.
 locals {
   # Text files: pushed with their real content via file(). .whl binaries
-  # are excluded -- see note below.
-  scaffold_text_files = toset([
+  # are excluded -- see note below. Files ending in .tftpl are rendered with
+  # templatefile() and pushed WITHOUT that suffix, so the key (target path)
+  # stays the same as before templating and no state move is needed.
+  # Literal `${{ }}` (Azure DevOps expressions) must be written `$${{ }}`
+  # inside a .tftpl.
+  scaffold_text_files = {
     for f in fileset("${path.module}/${local.scaffold_source_dir}", "**") :
-    f if !endswith(f, ".whl")
-  ])
+    trimsuffix(f, ".tftpl") => f
+    if !endswith(f, ".whl")
+  }
+
+  # Values substituted into the *.tftpl scaffold files. Defaults reproduce
+  # the previously hard-coded content; override per project under
+  # config.yaml's repository.scaffold.parameters.
+  scaffold_params = try(local.scaffold_project.repository.scaffold.parameters, {})
+  scaffold_template_vars = {
+    agent_pool               = try(local.scaffold_params.agent_pool, var.shared_agent_pool_name)
+    variable_groups          = try(local.scaffold_params.variable_groups, ["fabric-common-deployment", "fabric-common-glb-automation-sdg-deployment", "fabric-glb-automation-sdg-deployment"])
+    approval_environment     = try(local.scaffold_params.approval_environment, "fabric-approval-glb-automation-sdg")
+    build_pipeline_name      = try(local.scaffold_params.build_pipeline_name, "fabric-glb-automation-sdg-main-build")
+    sonar_service_connection = try(local.scaffold_params.sonar_service_connection, "DDA-sqbe")
+    key_vault_url            = try(local.scaffold_params.key_vault_url, "https://kv-bdso-data-enr-dev-01.vault.azure.net/")
+  }
 
   # Binary libraries (.whl): azuredevops_git_repository_file's `content`
   # is a plain string. file() rejects non-UTF8 bytes, and filebase64()
@@ -77,11 +95,15 @@ locals {
 resource "azuredevops_git_repository_file" "scaffold" {
   for_each = local.scaffold_text_files
 
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch              = "refs/heads/${azuredevops_git_repository_branch.feature_fet_1.name}"
-  file                = each.value
-  content             = file("${path.module}/${local.scaffold_source_dir}/${each.value}")
-  commit_message      = "chore: scaffold ${each.value} (mirrored from fabric-enriched-early-warnings-processing)"
+  repository_id = data.azuredevops_git_repository.this.id
+  branch        = "refs/heads/${azuredevops_git_repository_branch.feature_fet_1.name}"
+  file          = each.key
+  content = (
+    endswith(each.value, ".tftpl")
+    ? templatefile("${path.module}/${local.scaffold_source_dir}/${each.value}", local.scaffold_template_vars)
+    : file("${path.module}/${local.scaffold_source_dir}/${each.value}")
+  )
+  commit_message      = "chore: scaffold ${each.key} (mirrored from fabric-enriched-early-warnings-processing)"
   overwrite_on_create = true
 
   # commit_message is Optional+Computed: AZDO's read-back of "the file's
