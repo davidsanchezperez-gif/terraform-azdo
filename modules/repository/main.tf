@@ -70,7 +70,7 @@ resource "azuredevops_git_repository_file" "ci_pipeline_yaml" {
     display_name                  = var.display_name
     default_branch                 = var.default_branch
     agent_pool_name                = var.agent_pool_name
-    variable_group_name            = "${var.repository_name}-vg" # aligned with modules/variable_group naming
+    variable_group_name            = "${var.repository_name}-vg"
     # sonarqube_service_connection   = var.sonarqube_service_connection
   })
   commit_message       = "chore: scaffold CI pipeline definition"

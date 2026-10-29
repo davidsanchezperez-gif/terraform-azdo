@@ -35,21 +35,3 @@ output "azdo_feature_branch" {
 #     }
 #   }
 # }
-#
-# output "environments" {
-#   description = "AZDO Environment id/name per (project, environment) pair, plus whether it carries an approval gate (per-environment-layer apply only)."
-#   value = {
-#     for key, mod in module.environment : key => {
-#       environment_id     = mod.environment_id
-#       environment_name    = mod.environment_name
-#       has_approval_gate    = mod.has_approval_gate
-#     }
-#   }
-# }
-#
-# output "service_connections" {
-#   description = "Service connection id per (project, environment) pair (per-environment-layer apply only). Never exposes credentials."
-#   value = {
-#     for key, mod in module.service_connection : key => mod.service_endpoint_id
-#   }
-# }

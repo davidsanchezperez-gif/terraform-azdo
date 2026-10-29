@@ -155,26 +155,44 @@ resource "azuredevops_build_definition" "scaffold" {
   depends_on = [azuredevops_git_repository_file.scaffold]
 }
 
+# Release pipelines allowed to use the (existing, shared) approval
+# Environment named in scaffold.parameters.approval_environment. The
+# Environment and its approver group are NOT created here (D-11); this only
+# lets the pipeline run against it. Empty release_pipelines = nothing done.
+locals {
+  scaffold_release_pipelines = try(local.scaffold_project.repository.scaffold.release_pipelines, [])
+}
+
+module "approval_environment" {
+  source = "./modules/environment"
+  count  = length(local.scaffold_release_pipelines) > 0 ? 1 : 0
+
+  azdo_project_id = var.azdo_project_id
+  name            = local.scaffold_template_vars.approval_environment
+  pipeline_ids = {
+    for name in local.scaffold_release_pipelines :
+    name => azuredevops_build_definition.scaffold[name].id
+  }
+}
+
 # ---------------------------------------------------------------
-# Roadmap (uncomment in order, one step at a time):
+# Roadmap (one step at a time):
 #   1. [ACTIVE] feature/fet-1 branch + devops/configs/fabric scaffold +
-#      build definitions from devops/*.yml (above).
-#   2. module.repository: branch policies
-#      -- needs config.yaml's branch_policy block uncommented.
+#      build definitions from devops/*.yml + branch policies + build
+#      validation (above).
+#   2. [ACTIVE] approval Environment: referenced, never created; release
+#      pipeline authorized on it (module.approval_environment).
 #   3. module.pipeline: generic CI/CD build definitions (superseding the
 #      ad hoc azuredevops_build_definition.scaffold above)
 #      -- needs config.yaml's pipeline block uncommented.
-#   4. module.service_connection: per-environment AzureRM service connection
-#      -- needs config.yaml's service_connection block + real
-#         azure_subscription_name/client_id, and TF_VAR_platform_subscription_id
-#         / TF_VAR_azure_tenant_id from env0.
-#   5. module.variable_group: Key Vault-linked variable group
-#      -- needs config.yaml's variable_group block + the real Key Vault name.
-#   6. module.environment: AZDO Environment + approval gate
-#      -- needs config.yaml's environments block (approvers for PRD).
-#   7. cross_workspace_links (config.yaml only, no Terraform resource):
+#   4. Read workspace / Sonar / repo outputs from the Fabric component
+#      instead of passing them as inputs.
+#   5. cross_workspace_links (config.yaml only, no Terraform resource):
 #      declares the Fabric workspace this project's pipelines deploy into,
 #      mirrored on the dda-iac-terraform-fabric side.
+#
+# Out of scope, owned by DSI (D-07, D-12): service connections and the
+# Key Vault-linked variable groups.
 # ---------------------------------------------------------------
 
 #                               (service connection, Key
@@ -391,46 +409,4 @@ resource "azuredevops_variable_group" "scaffold_test" {
 #   ci_yaml_path  = try(each.value.pipeline.ci.yaml_path, "pipelines/azure-pipelines-ci.yml")
 #   cd_yaml_path  = try(each.value.pipeline.cd.yaml_path, "pipelines/azure-pipelines-cd.yml")
 #   min_reviewers = try(each.value.branch_policy.min_reviewers, 2)
-# }
-#
-# # =========================================================
-# # ENVIRONMENT LAYER (DEV / QUA / PRD)
-# # =========================================================
-#
-# # module "service_connection" {
-#   source = "./modules/service_connection"
-#   for_each = local.is_shared_apply ? {} : local.project_env_pairs
-#   azdo_project_id          = var.azdo_project_id
-#   service_connection_name  = "${module.naming_env[each.key].prefix}-sc"
-#   azure_subscription_id    = var.platform_subscription_id
-#   azure_subscription_name  = try(each.value.project.service_connection.azure_subscription_name, "TO-CONFIRM")
-#   azure_tenant_id           = var.azure_tenant_id
-#   service_principal_client_id     = try(each.value.project.service_connection.client_id[each.value.environment], "")
-#   auth_scheme                      = try(each.value.project.service_connection.auth_scheme, "WorkloadIdentityFederation")
-#   service_principal_client_secret = try(var.service_principal_secrets[each.key], null)
-#   tags = module.naming_env[each.key].tags
-# }
-#
-# # module "variable_group" {
-#   source = "./modules/variable_group"
-#   for_each = local.is_shared_apply ? {} : local.project_env_pairs
-#   azdo_project_id      = var.azdo_project_id
-#   name                   = "${each.value.project.repository.name}-vg"
-#   key_vault_name         = each.value.key_vault_name
-#   service_endpoint_id    = module.service_connection[each.key].service_endpoint_id
-#   secret_names            = each.value.project.variable_group.secrets
-#   plain_variables         = { ENVIRONMENT = each.value.environment }
-#   allow_access             = try(each.value.project.variable_group.allow_access, false)
-# }
-#
-# module "environment" {
-#   source = "./modules/environment"
-#
-#   for_each = local.is_shared_apply ? {} : local.project_env_pairs
-#
-#   azdo_project_id  = var.azdo_project_id
-#   name             = module.naming_env[each.key].prefix
-#   environment_code = each.value.environment
-#   approvers        = try(each.value.project.environments[each.value.environment].approvers, [])
-#   min_approvers    = try(each.value.project.environments[each.value.environment].min_approvers, 1)
 # }

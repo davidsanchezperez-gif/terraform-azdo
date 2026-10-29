@@ -35,6 +35,9 @@ projects:
           build_pipeline_name: "fabric-glb-automation-sdg-main-build" # source of the release pipeline
           sonar_service_connection: "DDA-sqbe"
           key_vault_url: "https://kv-bdso-data-enr-dev-01.vault.azure.net/" # [TO CONFIRM] per workspace, from DSI
+        # Pipelines (names from `pipelines` below) authorized on approval_environment.
+        release_pipelines:
+          - "fabric-glb-automation-sdg-main-release"
         pipelines:
           # Old names kept on purpose: cannot be deleted (no permission),
           # so they stay alongside the renamed ones below instead of
@@ -80,23 +83,6 @@ projects:
     #     # sonarqube_service_connection: "DDA-sqbe"
     #   cd:
     #     yaml_path: "pipelines/azure-pipelines-cd.yml"
-
-    # variable_group:
-    #   key_vault: "kv://kv-bdso-data-csp-{env}-01" # [TO CONFIRM] real Key Vault
-    #   secrets:
-    #     - "fabric-spn-client-id"
-    #     - "fabric-spn-client-secret"
-    #     # - "sonarqube-token"
-    #   allow_access: false
-
-    # service_connection:
-    #   auth_scheme: "WorkloadIdentityFederation"
-    #   azure_subscription_name: "TO-CONFIRM" # [TO CONFIRM with DSI Platform]
-    #   client_id:
-    #     DEV: "00000000-0000-0000-0000-000000000000" # [TO CONFIRM] DSI-issued SPN client id
-
-    # environments:
-    #   DEV: {}
 
     # cross_workspace_links:
     #   # Workspace "DDA DEV Fabric Automation SDG" is declared in dda-iac-terraform-fabric.

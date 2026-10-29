@@ -31,8 +31,7 @@
         "technical_owner",
         "business_owner",
         "target_environments",
-        "repository",
-        "variable_group"
+        "repository"
       ],
       "additionalProperties": false,
       "properties": {
@@ -74,6 +73,11 @@
                     "sonar_service_connection": { "type": "string" },
                     "key_vault_url": { "type": "string", "pattern": "^https://.+\\.vault\\.azure\\.net/?$" }
                   }
+                },
+                "release_pipelines": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "Names from `pipelines` authorized on parameters.approval_environment (an existing shared Environment; never created here). Empty or omitted = none."
                 },
                 "pipelines": {
                   "type": "array",
@@ -137,54 +141,13 @@
             }
           }
         },
-        "variable_group": {
+        "variable_group_test": {
           "type": "object",
-          "required": ["key_vault", "secrets"],
+          "description": "Throw-away variable group used while validating connectivity/permissions (sample values only, no Key Vault link). Real variable groups are created by DSI and only referenced by name (repository.scaffold.parameters.variable_groups).",
           "additionalProperties": false,
           "properties": {
-            "key_vault": {
-              "type": "string",
-              "pattern": "^kv://.+$",
-              "description": "Key Vault reference. Any literal (non kv://) secret value anywhere in config.yaml fails validation (§8)."
-            },
-            "secrets": {
-              "type": "array",
-              "minItems": 1,
-              "items": { "type": "string" }
-            },
-            "allow_access": { "type": "boolean", "default": false }
-          }
-        },
-        "service_connection": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "auth_scheme": {
-              "type": "string",
-              "enum": ["WorkloadIdentityFederation", "ServicePrincipal"],
-              "default": "WorkloadIdentityFederation"
-            },
-            "azure_subscription_name": { "type": "string" },
-            "client_id": {
-              "type": "object",
-              "description": "Per-environment SPN client id (never a secret -- client ids are not confidential).",
-              "additionalProperties": { "type": "string" }
-            }
-          }
-        },
-        "environments": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "approvers": {
-                "type": "array",
-                "items": { "type": "string" },
-                "description": "Named-approver identities required before deployment (populate for PRD; §6C.2). MUST be real Azure DevOps/Azure AD identity descriptors or object IDs (the values azuredevops_check_approval.approvers expects at apply time) -- a plain email string is accepted by this schema but will NOT resolve as an approver in Azure DevOps. Resolving each approver's real descriptor/object ID is a DSI Platform lookup ([TO CONFIRM], see docs/DECISIONS_LOG.md D-10)."
-              },
-              "min_approvers": { "type": "integer", "minimum": 1, "default": 1 }
-            }
+            "name": { "type": "string" },
+            "variables": { "type": "object", "additionalProperties": { "type": "string" } }
           }
         },
         "cross_workspace_links": {
