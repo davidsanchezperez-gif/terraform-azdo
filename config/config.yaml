@@ -31,7 +31,7 @@ projects:
             - "fabric-common-glb-automation-sdg-deployment"
             - "fabric-glb-automation-sdg-deployment"
           # Existing, shared AZDO Environment (approver group) -- not created here.
-          approval_environment: "fabric-approval-glb-automation-sdg"
+          approval_environment: "fabric-approval-glb" # existing shared group (Pipelines > Environments); mapped by repo prefix "glb" [TO CONFIRM with Ana]
           build_pipeline_name: "fabric-glb-automation-sdg-main-build" # source of the release pipeline
           sonar_service_connection: "DDA-sqbe"
           key_vault_url: "https://kv-bdso-data-enr-dev-01.vault.azure.net/" # [TO CONFIRM] per workspace, from DSI

@@ -78,7 +78,7 @@ locals {
   scaffold_template_vars = {
     agent_pool               = try(local.scaffold_params.agent_pool, var.shared_agent_pool_name)
     variable_groups          = try(local.scaffold_params.variable_groups, ["fabric-common-deployment", "fabric-common-glb-automation-sdg-deployment", "fabric-glb-automation-sdg-deployment"])
-    approval_environment     = try(local.scaffold_params.approval_environment, "fabric-approval-glb-automation-sdg")
+    approval_environment     = try(local.scaffold_params.approval_environment, "fabric-approval-glb")
     build_pipeline_name      = try(local.scaffold_params.build_pipeline_name, "fabric-glb-automation-sdg-main-build")
     sonar_service_connection = try(local.scaffold_params.sonar_service_connection, "DDA-sqbe")
     key_vault_url            = try(local.scaffold_params.key_vault_url, "https://kv-bdso-data-enr-dev-01.vault.azure.net/")
