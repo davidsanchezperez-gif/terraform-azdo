@@ -14,8 +14,9 @@
 #   var.environment == "DEV|QUA|PRD" -> ENVIRONMENT layer: creates
 #                               the environment-scoped artifacts
 
-# Temporary: feature branch + devops/ folder marker, created off the
-# repository's default branch (connectivity/permissions test).
+# Temporary: feature branch created off the repository's default branch
+# (connectivity/permissions test); the folder structure comes from the
+# scaffold files below.
 # Branch name and local source folder come from config.yaml's
 # repository.scaffold block (fabric_glb_automation_sdg project).
 locals {
@@ -29,6 +30,12 @@ locals {
     for p in try(local.scaffold_project.repository.scaffold.pipelines, []) :
     p.name => p.yaml_path
   }
+
+  # Branch the build definitions read their YAML from. Defaults to the
+  # scaffold branch (the YAML only exists there until it is merged); set
+  # repository.scaffold.pipelines_branch (e.g. "main") once it has landed,
+  # so the definitions survive deleting feature/fet-1.
+  scaffold_pipelines_branch = try(local.scaffold_project.repository.scaffold.pipelines_branch, local.scaffold_branch_name)
 }
 
 resource "azuredevops_git_repository_branch" "feature_fet_1" {
@@ -36,36 +43,6 @@ resource "azuredevops_git_repository_branch" "feature_fet_1" {
   name          = local.scaffold_branch_name
   ref_branch    = data.azuredevops_git_repository.this.default_branch
 }
-
-resource "azuredevops_git_repository_file" "devops_folder" {
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch              = "refs/heads/${azuredevops_git_repository_branch.feature_fet_1.name}"
-  file                = "devops/.gitkeep"
-  content             = ""
-  commit_message      = "chore: scaffold devops/ folder"
-  overwrite_on_create = true
-
-  # commit_message is Optional+Computed: AZDO's read-back of "the file's
-  # last commit message" can desync from config once many files share a
-  # branch (concurrent pushes across for_each), causing a perpetual diff
-  # on every plan. Ignore it once created.
-  lifecycle {
-    ignore_changes = [commit_message]
-  }
-}
-
-# Not yet needed: "fabric/" folder marker on the same branch (step 1b).
-# config/config.yaml already lists initial_folders = ["fabric", "devops"];
-# once module.repository (below) is uncommented it creates every folder in
-# that list automatically via its own for_each, superseding this resource.
-# resource "azuredevops_git_repository_file" "fabric_folder" {
-#   repository_id       = data.azuredevops_git_repository.this.id
-#   branch              = "refs/heads/${azuredevops_git_repository_branch.feature_fet_1.name}"
-#   file                = "fabric/.gitkeep"
-#   content             = ""
-#   commit_message      = "chore: scaffold fabric/ folder"
-#   overwrite_on_create = true
-# }
 
 # Repository skeleton mirrored from fabric-enriched-early-warnings-processing
 # (configs/, devops/, fabric/ only). Real content is read from
@@ -107,7 +84,10 @@ resource "azuredevops_git_repository_file" "scaffold" {
   commit_message      = "chore: scaffold ${each.value} (mirrored from fabric-enriched-early-warnings-processing)"
   overwrite_on_create = true
 
-  # See devops_folder above: same perpetual commit_message diff.
+  # commit_message is Optional+Computed: AZDO's read-back of "the file's
+  # last commit message" can desync from config once many files share a
+  # branch (concurrent pushes across for_each), causing a perpetual diff
+  # on every plan. Ignore it once created.
   lifecycle {
     ignore_changes = [commit_message]
   }
@@ -138,7 +118,7 @@ resource "azuredevops_build_definition" "scaffold" {
   repository {
     repo_type   = "TfsGit"
     repo_id     = data.azuredevops_git_repository.this.id
-    branch_name = local.scaffold_branch_name
+    branch_name = local.scaffold_pipelines_branch
     yml_path    = each.value
   }
 
@@ -149,7 +129,7 @@ resource "azuredevops_build_definition" "scaffold" {
 # Roadmap (uncomment in order, one step at a time):
 #   1. [ACTIVE] feature/fet-1 branch + devops/configs/fabric scaffold +
 #      build definitions from devops/*.yml (above).
-#   2. module.repository: branch policies + full initial_folders list
+#   2. module.repository: branch policies
 #      -- needs config.yaml's branch_policy block uncommented.
 #   3. module.pipeline: generic CI/CD build definitions (superseding the
 #      ad hoc azuredevops_build_definition.scaffold above)
@@ -215,7 +195,6 @@ locals {
 #   azdo_project_id = var.azdo_project_id
 #   repository_name = each.value.repository.name
 #   default_branch  = try(each.value.repository.default_branch, "main")
-#   initial_folders = try(each.value.repository.initial_folders, ["src", "pipelines", "tests"])
 #   display_name    = try(each.value.display_name, each.key)
 #   technical_owner = each.value.technical_owner
 #   business_owner  = each.value.business_owner
@@ -294,6 +273,63 @@ resource "azuredevops_branch_policy_merge_types" "scaffold" {
       repository_id  = data.azuredevops_git_repository.this.id
       repository_ref = "refs/heads/${local.scaffold_policy_branch}"
       match_type      = "Exact"
+    }
+  }
+}
+
+# Build validation: the code-review pipeline (pr-code-review) is a required
+# check on every PR into the policy branch (demo feedback 2026-10-27).
+# Pipeline is picked by name from repository.scaffold.pipelines.
+locals {
+  scaffold_build_validation_pipeline = try(local.scaffold_branch_policy.build_validation_pipeline, null)
+}
+
+resource "azuredevops_branch_policy_build_validation" "scaffold" {
+  count      = local.scaffold_build_validation_pipeline != null ? 1 : 0
+  project_id = var.azdo_project_id
+
+  settings {
+    display_name        = "Code review - ${local.scaffold_build_validation_pipeline}"
+    build_definition_id = azuredevops_build_definition.scaffold[local.scaffold_build_validation_pipeline].id
+    valid_duration      = 720 # minutes; forces a fresh run if the PR goes stale
+
+    scope {
+      repository_id  = data.azuredevops_git_repository.this.id
+      repository_ref = "refs/heads/${local.scaffold_policy_branch}"
+      match_type     = "Exact"
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = contains(keys(local.scaffold_pipelines), local.scaffold_build_validation_pipeline)
+      error_message = "branch_policy.build_validation_pipeline must match a name in repository.scaffold.pipelines."
+    }
+  }
+}
+
+# Optional mandatory approval by the repository owner / designated reviewer.
+# Off unless branch_policy.required_reviewer_ids is non-empty. Values are
+# Azure DevOps identity IDs (not emails: the API does not resolve emails; same
+# constraint as D-10), supplied as an input from the ITSM request.
+locals {
+  scaffold_required_reviewer_ids = try(local.scaffold_branch_policy.required_reviewer_ids, [])
+}
+
+resource "azuredevops_branch_policy_auto_reviewers" "scaffold" {
+  count      = length(local.scaffold_required_reviewer_ids) > 0 ? 1 : 0
+  project_id = var.azdo_project_id
+
+  settings {
+    auto_reviewer_ids          = local.scaffold_required_reviewer_ids
+    minimum_number_of_reviewers = 1
+    submitter_can_vote         = false
+    message                    = "Required approval from the repository owner / designated reviewer."
+
+    scope {
+      repository_id  = data.azuredevops_git_repository.this.id
+      repository_ref = "refs/heads/${local.scaffold_policy_branch}"
+      match_type     = "Exact"
     }
   }
 }

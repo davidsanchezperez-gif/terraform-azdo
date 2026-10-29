@@ -14,10 +14,11 @@ projects:
     repository:
       name: "fabric-glb-automation-sdg"
       default_branch: "main"
-      initial_folders: ["fabric", "devops"]
       scaffold:
         branch: "feature/fet-1"
         source_dir: "implementation_repositories"
+        # Uncomment once the YAML has been merged (feature/fet-1 -> develop -> main):
+        # pipelines_branch: "main"
         pipelines:
           # Old names kept on purpose: cannot be deleted (no permission),
           # so they stay alongside the renamed ones below instead of
@@ -42,6 +43,10 @@ projects:
       block_direct_push_to_main: true
       squash_merge_only: true
       require_comment_resolution: true
+      # Required PR check: must match a name in repository.scaffold.pipelines.
+      build_validation_pipeline: "fabric-glb-automation-sdg-pr-code-review"
+      # Optional mandatory approver (AZDO identity IDs, not emails). Empty = policy not created.
+      required_reviewer_ids: []
       contributors_group_descriptor: null # [TO CONFIRM with DSI Platform/IAM]
       codeowners_emails:
         - "david.sanchezperez@novobanco.pt"

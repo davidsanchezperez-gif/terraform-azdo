@@ -54,10 +54,6 @@
           "properties": {
             "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{2,63}$" },
             "default_branch": { "type": "string", "default": "main" },
-            "initial_folders": {
-              "type": "array",
-              "items": { "type": "string" }
-            },
             "scaffold": {
               "type": "object",
               "description": "One-off repository scaffolding: pushes the real content of a local folder onto a branch. Used while bootstrapping a repository by hand, ahead of the CI/CD pipeline owning it.",
@@ -65,6 +61,7 @@
               "properties": {
                 "branch": { "type": "string", "description": "Branch the scaffold files are committed to." },
                 "source_dir": { "type": "string", "description": "Path, relative to the repo root, of the local folder mirrored into the target repository (excludes binary files, e.g. .whl)." },
+                "pipelines_branch": { "type": "string", "description": "Branch the build definitions read their YAML from. Defaults to `branch`; switch to the default branch once the YAML has been merged." },
                 "pipelines": {
                   "type": "array",
                   "description": "Build definitions created from YAML files already pushed under devops/ (one per entry, pointed at `scaffold.branch`).",
@@ -92,6 +89,12 @@
             "block_direct_push_to_main": { "type": "boolean", "default": true },
             "squash_merge_only": { "type": "boolean", "default": true },
             "require_comment_resolution": { "type": "boolean", "default": true },
+            "build_validation_pipeline": { "type": "string", "description": "Name of a pipeline in repository.scaffold.pipelines enforced as a required PR check (code review build validation)." },
+            "required_reviewer_ids": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Optional. Azure DevOps identity IDs (not emails) of owner/reviewers whose approval is mandatory. Empty or omitted = no policy."
+            },
             "contributors_group_descriptor": { "type": ["string", "null"] },
             "codeowners_emails": {
               "type": "array",

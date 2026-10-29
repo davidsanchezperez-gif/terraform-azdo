@@ -11,12 +11,6 @@ variable "default_branch" {
   default = "main"
 }
 
-variable "initial_folders" {
-  description = "Placeholder folders scaffolded into the repo on first commit (e.g. [\"src\", \"pipelines\", \"tests\"])."
-  type        = list(string)
-  default     = ["src", "pipelines", "tests"]
-}
-
 variable "technical_owner" {
   type = string
 }
