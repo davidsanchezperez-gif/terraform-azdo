@@ -57,10 +57,18 @@ locals {
   # stays the same as before templating and no state move is needed.
   # Literal `${{ }}` (Azure DevOps expressions) must be written `$${{ }}`
   # inside a .tftpl.
-  scaffold_text_files = {
+  #
+  # If a plain file and its .tftpl twin both exist (e.g. a stale checkout that
+  # still has the pre-templating file), the .tftpl wins instead of failing
+  # with "Duplicate object key".
+  scaffold_text_files_grouped = {
     for f in fileset("${path.module}/${local.scaffold_source_dir}", "**") :
-    trimsuffix(f, ".tftpl") => f
+    trimsuffix(f, ".tftpl") => f...
     if !endswith(f, ".whl")
+  }
+  scaffold_text_files = {
+    for target, sources in local.scaffold_text_files_grouped :
+    target => try([for s in sources : s if endswith(s, ".tftpl")][0], sources[0])
   }
 
   # Values substituted into the *.tftpl scaffold files. Defaults reproduce
