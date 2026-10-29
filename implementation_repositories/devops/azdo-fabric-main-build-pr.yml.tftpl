@@ -13,14 +13,14 @@ resources:
         name: Fabric Workspaces/fabric-global-cicd
         ref: main
 pool:
-    name: fabric-default-agent-pool
+    name: ${agent_pool}
 variables:
 -   name: sonarqube_on
     value: true
 -   name: unit_tests_on
     value: false
 -   name: is_develop_branch
-    value: ${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/develop') }}
+    value: $${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/develop') }}
 -   name: is_framework_repo
     value: true
 -   name: copy_configs
@@ -31,9 +31,7 @@ variables:
     value: true
 -   name: aggregationEnabled
     value: true
--   group: fabric-common-deployment
--   group: fabric-common-glb-automation-sdg-deployment
--   group: fabric-glb-automation-sdg-deployment
+${join("\n", [for g in variable_groups : "-   group: ${g}"])}
 stages:
 -   template: templates/extra_code_quality.yml@global-support
     parameters:
@@ -44,9 +42,9 @@ stages:
         yamlSourceDir: $(Agent.BuildDirectory)/current-repo/configs/yamls
         pythonSourceDir: $(Agent.BuildDirectory)/current-repo/code
         excludedYamlFiles: '**/_deprecated/**,worker_global_configuration.yaml'
-        sonarServiceConnection: DDA-sqbe
+        sonarServiceConnection: ${sonar_service_connection}
         sonarProjectKey: $(sonarqubeProjectKey)
         cliProjectName: $(sonarqubeProjectName)
         sonarqube_on: true
-        aggregationEnabled: ${{variables.aggregationEnabled}}
+        aggregationEnabled: $${{variables.aggregationEnabled}}
         sonarSources: fabric,configs,orquestrator,extracted_sql

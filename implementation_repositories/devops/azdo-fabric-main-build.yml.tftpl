@@ -8,16 +8,16 @@ trigger:
 - main
 - develop
 pool:
-    name: fabric-default-agent-pool
+    name: ${agent_pool}
 variables:
 -   name: sonarqube_on
     value: true
 -   name: unit_tests_on
     value: false
 -   name: is_develop_branch
-    value: ${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/develop') }}
+    value: $${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/develop') }}
 -   name: is_hotfix_branch
-    value: ${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/hotfix') }}
+    value: $${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/hotfix') }}
 -   name: is_framework_repo
     value: true
 -   name: copy_configs
@@ -26,8 +26,6 @@ variables:
     value: true
 -   name: has_environment
     value: true
--   group: fabric-common-deployment
--   group: fabric-common-glb-automation-sdg-deployment
--   group: fabric-glb-automation-sdg-deployment
+${join("\n", [for g in variable_groups : "-   group: ${g}"])}
 stages:
 -   template: templates/fabric_build.yml@global-support

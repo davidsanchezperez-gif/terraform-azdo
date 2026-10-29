@@ -27,7 +27,7 @@ DSI orchestrator        ── terraform apply, under the DSI-managed SPN
         │                  outside this repository.
         ▼
 Azure DevOps            ── repository + branch policies + CI/CD pipelines +
-  (provisioning target)    variable group + service connection + environments
+  (provisioning target)    pipelines + approval-environment authorization
         │                  created/updated for the onboarded project
         ▼
 Callback → ITSM ticket updated & closed (owned by DSI, out of this repo's scope)
@@ -51,9 +51,9 @@ DSI's own automation.
 | CI build (schema/fmt/validate/SonarQube/policy/plan) | `azuredevops_build_definition` | `modules/pipeline` |
 | CI is a mandatory PR check | `azuredevops_branch_policy_build_validation` | `modules/pipeline` |
 | CD / promotion pipeline | `azuredevops_build_definition` | `modules/pipeline` |
-| Per-environment identity | `azuredevops_serviceendpoint_azurerm` | `modules/service_connection` |
-| Key Vault-linked variables | `azuredevops_variable_group` | `modules/variable_group` |
-| Deployment target + approval gate | `azuredevops_environment`, `azuredevops_check_approval` | `modules/environment` |
+| Per-environment identity | — created by DSI, not provisioned here (D-12) | — |
+| Key Vault-linked variables | — created by DSI; pipelines only reference the groups by name (D-12) | — |
+| Approval gate (existing shared Environment) | `data.azuredevops_environment`, `azuredevops_pipeline_authorization` | `modules/environment` (D-11) |
 | Existing AZDO project (read-only) | `data.azuredevops_project` | `data.tf` |
 | Shared agent pool (read-only) | `data.azuredevops_agent_queue` | `data.tf` |
 
@@ -67,23 +67,12 @@ account access on this program. Everything Azure-side (Key Vaults,
 networking, identities, the AZDO project itself) is DSI Platform's
 responsibility (§I.3 "DSI owns the how and the where").
 
-Two places that mention Azure only ever pass plain metadata strings
-into Azure DevOps API objects, never touch Azure directly, and were
-previously (incorrectly) implemented against `hashicorp/azurerm` —
-corrected in this revision:
-
-- `modules/service_connection` creates an
-  `azuredevops_serviceendpoint_azurerm` object — an *Azure DevOps*
-  resource (part of the `azuredevops` provider) whose *type* happens
-  to be "AzureRM". Its `azurerm_subscription_id`/`azurerm_spn_tenantid`
-  attributes are DSI-supplied strings stamped onto that AZDO object;
-  Terraform never authenticates against the subscription they name.
-- `modules/variable_group` links an `azuredevops_variable_group` to a
-  Key Vault by *name* only (`key_vault { name = ... }`). Azure DevOps
-  resolves that name via the linked service connection at pipeline
-  runtime — Terraform never looks the vault up itself, so no
-  `data.azurerm_key_vault` lookup (or any other azurerm data source)
-  exists in this repo.
+The service connection and the Key Vault-linked variable groups are
+created by DSI together with the repository and the workspace, so this
+repository does not provision them (D-12). The pipelines it creates
+only reference the variable groups by name, and Azure DevOps resolves
+them at pipeline runtime — Terraform never looks a Key Vault up, so no
+`azurerm` data source exists in this repo.
 
 ## config.yaml contract (field reference)
 
@@ -94,13 +83,12 @@ Summary, per project entry:
 |---|---|
 | `display_name`, `layer`, `technical_owner`, `business_owner`, `itsm_ticket` | Project identification (§8 "mandatory fields") |
 | `target_environments` | Which of FET/INT/LAB/DEV/QUA/PRD this project uses |
-| `repository.*` | Repo name, default branch, starter folders |
-| `branch_policy.*` | Reviewer count, CODEOWNERS, merge/push restrictions |
-| `pipeline.ci.*` / `pipeline.cd.*` | Pipeline YAML paths, agent pool, SonarQube connection |
-| `variable_group.key_vault` | `kv://` reference — **never** a literal secret |
-| `variable_group.secrets` | Secret *names* exposed to pipelines (values stay in Key Vault) |
-| `service_connection.*` | Auth scheme (OIDC-first), per-environment SPN client id |
-| `environments.<ENV>.approvers` / `.min_approvers` | Named-approver gate (populate for PRD) |
+| `repository.name`, `repository.default_branch` | Repo name and default branch |
+| `repository.scaffold.*` | Branch + local folder copied into the repo (`*.tftpl` rendered, suffix dropped), pipelines to create, `release_pipelines` authorized on the approval Environment |
+| `repository.scaffold.parameters.*` | Values substituted into the `*.tftpl` files: variable groups, approval environment, Sonar connection, Key Vault URL, agent pool |
+| `branch_policy.*` | Policy branch, reviewer count, `build_validation_pipeline` (required PR check), optional `required_reviewer_ids`, merge/push restrictions |
+| `pipeline.ci.*` / `pipeline.cd.*` | Pipeline YAML paths, agent pool, SonarQube connection (used by `modules/pipeline`, not active yet) |
+| `variable_group_test` | Throw-away sample variable group (connectivity test) |
 | `cross_workspace_links` | Declared, bilateral links to the Fabric-side config.yaml |
 
 ## State isolation strategy

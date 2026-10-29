@@ -14,10 +14,30 @@ projects:
     repository:
       name: "fabric-glb-automation-sdg"
       default_branch: "main"
-      initial_folders: ["fabric", "devops"]
       scaffold:
         branch: "feature/fet-1"
         source_dir: "implementation_repositories"
+        # Uncomment once the YAML has been merged (feature/fet-1 -> develop -> main):
+        # pipelines_branch: "main"
+        # Substituted into the *.tftpl files under source_dir (devops/*.yml and
+        # configs/.../worker_global_configuration.yaml). Omitted keys fall back
+        # to the defaults in main.tf (scaffold_template_vars).
+        parameters:
+          agent_pool: "fabric-default-agent-pool"
+          # All variable groups every pipeline must reference, in order:
+          # common, project-common, and the repo-specific one (lakehouse/workspace IDs).
+          variable_groups:
+            - "fabric-common-deployment"
+            - "fabric-common-glb-automation-sdg-deployment"
+            - "fabric-glb-automation-sdg-deployment"
+          # Existing, shared AZDO Environment (approver group) -- not created here.
+          approval_environment: "fabric-approval-glb" # existing shared group (Pipelines > Environments); mapped by repo prefix "glb" [TO CONFIRM with Ana]
+          build_pipeline_name: "fabric-glb-automation-sdg-main-build" # source of the release pipeline
+          sonar_service_connection: "DDA-sqbe"
+          key_vault_url: "https://kv-bdso-data-enr-dev-01.vault.azure.net/" # [TO CONFIRM] per workspace, from DSI
+        # Pipelines (names from `pipelines` below) authorized on approval_environment.
+        release_pipelines:
+          - "fabric-glb-automation-sdg-main-release"
         pipelines:
           # Old names kept on purpose: cannot be deleted (no permission),
           # so they stay alongside the renamed ones below instead of
@@ -42,6 +62,10 @@ projects:
       block_direct_push_to_main: true
       squash_merge_only: true
       require_comment_resolution: true
+      # Required PR check: must match a name in repository.scaffold.pipelines.
+      build_validation_pipeline: "fabric-glb-automation-sdg-pr-code-review"
+      # Optional mandatory approver (AZDO identity IDs, not emails). Empty = policy not created.
+      required_reviewer_ids: []
       contributors_group_descriptor: null # [TO CONFIRM with DSI Platform/IAM]
       codeowners_emails:
         - "david.sanchezperez@novobanco.pt"
@@ -59,23 +83,6 @@ projects:
     #     # sonarqube_service_connection: "DDA-sqbe"
     #   cd:
     #     yaml_path: "pipelines/azure-pipelines-cd.yml"
-
-    # variable_group:
-    #   key_vault: "kv://kv-bdso-data-csp-{env}-01" # [TO CONFIRM] real Key Vault
-    #   secrets:
-    #     - "fabric-spn-client-id"
-    #     - "fabric-spn-client-secret"
-    #     # - "sonarqube-token"
-    #   allow_access: false
-
-    # service_connection:
-    #   auth_scheme: "WorkloadIdentityFederation"
-    #   azure_subscription_name: "TO-CONFIRM" # [TO CONFIRM with DSI Platform]
-    #   client_id:
-    #     DEV: "00000000-0000-0000-0000-000000000000" # [TO CONFIRM] DSI-issued SPN client id
-
-    # environments:
-    #   DEV: {}
 
     # cross_workspace_links:
     #   # Workspace "DDA DEV Fabric Automation SDG" is declared in dda-iac-terraform-fabric.

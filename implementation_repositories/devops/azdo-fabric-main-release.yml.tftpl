@@ -4,7 +4,7 @@ pr: none
 resources:
   pipelines:
     - pipeline: Release
-      source: fabric-glb-automation-sdg-main-build
+      source: ${build_pipeline_name}
       trigger:
         branches:
           include:
@@ -19,17 +19,15 @@ resources:
 variables:
   - name: is_framework_repo
     value: true
-  - group: fabric-common-deployment
-  - group: fabric-common-glb-automation-sdg-deployment
-  - group: fabric-glb-automation-sdg-deployment
+  ${join("\n  ", [for g in variable_groups : "- group: ${g}"])}
 
 pool:
-  name: fabric-default-agent-pool
+  name: ${agent_pool}
 
 lockBehavior: sequential
 stages:
 -   template: templates/fabric_release.yml@global-support
     parameters:
-        environment: 'fabric-approval-glb-automation-sdg'
+        environment: '${approval_environment}'
         testing_config_file: $(Pipeline.Workspace)/Release/Release/yamls/NB-tests/config.yml
         run_functional_testing: false
