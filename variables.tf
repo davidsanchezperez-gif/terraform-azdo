@@ -33,18 +33,6 @@ variable "azdo_repository_name" {
   default     = "fabric-glb-automation-sdg"
 }
 
-variable "platform_subscription_id" {
-  description = "Azure subscription ID stamped on the AzureRM service connection (DSI-supplied). Injected by env0; only used by the environment layers."
-  type        = string
-  default     = ""
-}
-
-variable "azure_tenant_id" {
-  description = "Azure tenant ID stamped on the AzureRM service connection (DSI-supplied). Injected by env0; only used by the environment layers."
-  type        = string
-  default     = ""
-}
-
 variable "config_file" {
   description = "Path to the config.yaml that declares the projects to provision."
   type        = string
@@ -62,13 +50,6 @@ variable "shared_agent_pool_name" {
 #   type        = string
 #   default     = "DDA-sqbe"
 # }
-
-variable "service_principal_secrets" {
-  description = "Client secrets keyed by project::environment, only for the ServicePrincipal auth scheme. Injected by env0."
-  type        = map(string)
-  default     = {}
-  sensitive   = true
-}
 
 variable "additional_tags" {
   description = "Extra tags merged into local.common_tags."

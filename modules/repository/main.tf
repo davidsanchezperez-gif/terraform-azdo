@@ -62,19 +62,6 @@ resource "azuredevops_git_repository_file" "codeowners" {
   depends_on = [azuredevops_git_repository_file.gitignore]
 }
 
-resource "azuredevops_git_repository_file" "folders" {
-  for_each = toset(var.initial_folders)
-
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch               = "refs/heads/${var.default_branch}"
-  file                 = "${each.value}/.gitkeep"
-  content              = ""
-  commit_message       = "chore: scaffold ${each.value}/ folder"
-  overwrite_on_create = true
-
-  depends_on = [azuredevops_git_repository_file.codeowners]
-}
-
 resource "azuredevops_git_repository_file" "ci_pipeline_yaml" {
   repository_id       = data.azuredevops_git_repository.this.id
   branch               = "refs/heads/${var.default_branch}"
@@ -83,13 +70,13 @@ resource "azuredevops_git_repository_file" "ci_pipeline_yaml" {
     display_name                  = var.display_name
     default_branch                 = var.default_branch
     agent_pool_name                = var.agent_pool_name
-    variable_group_name            = "${var.repository_name}-vg" # aligned with modules/variable_group naming
+    variable_group_name            = "${var.repository_name}-vg"
     # sonarqube_service_connection   = var.sonarqube_service_connection
   })
   commit_message       = "chore: scaffold CI pipeline definition"
   overwrite_on_create = true
 
-  depends_on = [azuredevops_git_repository_file.folders]
+  depends_on = [azuredevops_git_repository_file.codeowners]
 }
 
 resource "azuredevops_git_repository_file" "cd_pipeline_yaml" {

@@ -1,11 +1,12 @@
 output "environment_id" {
-  value = azuredevops_environment.this.id
+  value = data.azuredevops_environment.this.id
 }
 
 output "environment_name" {
-  value = azuredevops_environment.this.name
+  value = data.azuredevops_environment.this.name
 }
 
-output "has_approval_gate" {
-  value = length(var.approvers) > 0
+output "authorized_pipelines" {
+  description = "Pipeline labels authorized on the environment."
+  value       = keys(azuredevops_pipeline_authorization.this)
 }
