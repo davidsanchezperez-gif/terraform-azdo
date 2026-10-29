@@ -36,8 +36,12 @@ projects:
           sonar_service_connection: "DDA-sqbe"
           key_vault_url: "https://kv-bdso-data-enr-dev-01.vault.azure.net/" # [TO CONFIRM] per workspace, from DSI
         # Pipelines (names from `pipelines` below) authorized on approval_environment.
-        release_pipelines:
-          - "fabric-glb-automation-sdg-main-release"
+        # Disabled: the SPN lacks Administrator on the shared Environment, so
+        # authorizing fails ("doesn't have use permission"). Until DSI/Ana grant
+        # it, permit the release pipeline by hand on its first run. To re-enable:
+        #   release_pipelines:
+        #     - "fabric-glb-automation-sdg-main-release"
+        release_pipelines: []
         pipelines:
           # Old names kept on purpose: cannot be deleted (no permission),
           # so they stay alongside the renamed ones below instead of
