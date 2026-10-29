@@ -2,7 +2,7 @@ configuration:
   #keyvault identification
   keyvault:
     - name: enr_keyvault                                    # name of the url
-      url: https://kv-bdso-data-enr-dev-01.vault.azure.net/ # Url of the keyvault
+      url: ${key_vault_url} # Url of the keyvault
 
   #define custom monitoring SDK keys
   monitoring:

@@ -25,7 +25,6 @@ projects:
     repository:
       name: "enr-refdata"
       default_branch: "main"
-      initial_folders: ["src", "pipelines", "tests"]
 
     branch_policy:
       min_reviewers: 2
