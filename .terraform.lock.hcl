@@ -6,6 +6,7 @@ provider "registry.terraform.io/microsoft/azuredevops" {
   constraints = "1.1.0"
   hashes = [
     "h1:CVyASlzv65DAQhmn0a4pivEdNiStKTHqtmTqLM96ljo=",
+    "h1:JPYD1ml4VeOSPesdIGwxm4qR5om8yp6zGQTJjOfetYQ=",
     "zh:28db28e86f241e48c3d379b64d05b4ff09403b99ed6f32b60df076f4ee4c8b67",
     "zh:29520dc641b4c69cc182f6c9702ee957a7529900d8629d970a6ebd699d4c8d97",
     "zh:354ea88d11d1588c26324af0e9de1cfbbca8c32ae310050378b2556d1a18559f",

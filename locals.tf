@@ -30,23 +30,3 @@ locals {
     var.additional_tags
   )
 }
-
-# project_env_pairs needs variable_group (step 2+, still commented out in
-# config.yaml) -- re-enable once that block comes back.
-# locals {
-#   project_env_pairs = merge([
-#     for project_key, project in local.projects : {
-#       for env in project.target_environments :
-#       "${project_key}::${env}" => {
-#         project_key = project_key
-#         project     = project
-#         environment = env
-#         key_vault_name = replace(
-#           trimprefix(project.variable_group.key_vault, "kv://"),
-#           "{env}", lower(env)
-#         )
-#       }
-#       if var.environment == "" || env == var.environment
-#     }
-#   ]...)
-# }

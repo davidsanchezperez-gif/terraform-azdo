@@ -10,10 +10,9 @@
 # dependency on the hashicorp/azurerm provider and requires no
 # direct Azure subscription access at all: DSI is the only party
 # that ever talks to Azure directly. The Key Vault a project's
-# variable group links to (modules/variable_group) is passed as a
-# plain name string, resolved by Azure DevOps itself at pipeline
-# runtime via the linked service connection — Terraform never
-# looks it up.
+# variable groups reference is passed as a plain name string,
+# resolved by Azure DevOps itself at pipeline runtime — Terraform
+# never looks it up.
 ############################################################
 
 # The SPN only has Contributor on this repository, not project-level

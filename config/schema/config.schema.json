@@ -31,8 +31,7 @@
         "technical_owner",
         "business_owner",
         "target_environments",
-        "repository",
-        "variable_group"
+        "repository"
       ],
       "additionalProperties": false,
       "properties": {
@@ -54,10 +53,6 @@
           "properties": {
             "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{2,63}$" },
             "default_branch": { "type": "string", "default": "main" },
-            "initial_folders": {
-              "type": "array",
-              "items": { "type": "string" }
-            },
             "scaffold": {
               "type": "object",
               "description": "One-off repository scaffolding: pushes the real content of a local folder onto a branch. Used while bootstrapping a repository by hand, ahead of the CI/CD pipeline owning it.",
@@ -65,6 +60,25 @@
               "properties": {
                 "branch": { "type": "string", "description": "Branch the scaffold files are committed to." },
                 "source_dir": { "type": "string", "description": "Path, relative to the repo root, of the local folder mirrored into the target repository (excludes binary files, e.g. .whl)." },
+                "pipelines_branch": { "type": "string", "description": "Branch the build definitions read their YAML from. Defaults to `branch`; switch to the default branch once the YAML has been merged." },
+                "parameters": {
+                  "type": "object",
+                  "description": "Values rendered into the *.tftpl files under source_dir (the .tftpl suffix is dropped when pushed).",
+                  "additionalProperties": false,
+                  "properties": {
+                    "agent_pool": { "type": "string" },
+                    "variable_groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Variable groups every pipeline references, in order." },
+                    "approval_environment": { "type": "string", "description": "Name of an existing AZDO Environment (shared approver group) used by the release pipeline." },
+                    "build_pipeline_name": { "type": "string", "description": "Build pipeline the release pipeline consumes." },
+                    "sonar_service_connection": { "type": "string" },
+                    "key_vault_url": { "type": "string", "pattern": "^https://.+\\.vault\\.azure\\.net/?$" }
+                  }
+                },
+                "release_pipelines": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "Names from `pipelines` authorized on parameters.approval_environment (an existing shared Environment; never created here). Empty or omitted = none."
+                },
                 "pipelines": {
                   "type": "array",
                   "description": "Build definitions created from YAML files already pushed under devops/ (one per entry, pointed at `scaffold.branch`).",
@@ -92,6 +106,12 @@
             "block_direct_push_to_main": { "type": "boolean", "default": true },
             "squash_merge_only": { "type": "boolean", "default": true },
             "require_comment_resolution": { "type": "boolean", "default": true },
+            "build_validation_pipeline": { "type": "string", "description": "Name of a pipeline in repository.scaffold.pipelines enforced as a required PR check (code review build validation)." },
+            "required_reviewer_ids": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Optional. Azure DevOps identity IDs (not emails) of owner/reviewers whose approval is mandatory. Empty or omitted = no policy."
+            },
             "contributors_group_descriptor": { "type": ["string", "null"] },
             "codeowners_emails": {
               "type": "array",
@@ -121,54 +141,13 @@
             }
           }
         },
-        "variable_group": {
+        "variable_group_test": {
           "type": "object",
-          "required": ["key_vault", "secrets"],
+          "description": "Throw-away variable group used while validating connectivity/permissions (sample values only, no Key Vault link). Real variable groups are created by DSI and only referenced by name (repository.scaffold.parameters.variable_groups).",
           "additionalProperties": false,
           "properties": {
-            "key_vault": {
-              "type": "string",
-              "pattern": "^kv://.+$",
-              "description": "Key Vault reference. Any literal (non kv://) secret value anywhere in config.yaml fails validation (§8)."
-            },
-            "secrets": {
-              "type": "array",
-              "minItems": 1,
-              "items": { "type": "string" }
-            },
-            "allow_access": { "type": "boolean", "default": false }
-          }
-        },
-        "service_connection": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "auth_scheme": {
-              "type": "string",
-              "enum": ["WorkloadIdentityFederation", "ServicePrincipal"],
-              "default": "WorkloadIdentityFederation"
-            },
-            "azure_subscription_name": { "type": "string" },
-            "client_id": {
-              "type": "object",
-              "description": "Per-environment SPN client id (never a secret -- client ids are not confidential).",
-              "additionalProperties": { "type": "string" }
-            }
-          }
-        },
-        "environments": {
-          "type": "object",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "approvers": {
-                "type": "array",
-                "items": { "type": "string" },
-                "description": "Named-approver identities required before deployment (populate for PRD; §6C.2). MUST be real Azure DevOps/Azure AD identity descriptors or object IDs (the values azuredevops_check_approval.approvers expects at apply time) -- a plain email string is accepted by this schema but will NOT resolve as an approver in Azure DevOps. Resolving each approver's real descriptor/object ID is a DSI Platform lookup ([TO CONFIRM], see docs/DECISIONS_LOG.md D-10)."
-              },
-              "min_approvers": { "type": "integer", "minimum": 1, "default": 1 }
-            }
+            "name": { "type": "string" },
+            "variables": { "type": "object", "additionalProperties": { "type": "string" } }
           }
         },
         "cross_workspace_links": {

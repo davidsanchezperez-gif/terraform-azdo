@@ -14,8 +14,9 @@
 #   var.environment == "DEV|QUA|PRD" -> ENVIRONMENT layer: creates
 #                               the environment-scoped artifacts
 
-# Temporary: feature branch + devops/ folder marker, created off the
-# repository's default branch (connectivity/permissions test).
+# Temporary: feature branch created off the repository's default branch
+# (connectivity/permissions test); the folder structure comes from the
+# scaffold files below.
 # Branch name and local source folder come from config.yaml's
 # repository.scaffold block (fabric_glb_automation_sdg project).
 locals {
@@ -29,6 +30,12 @@ locals {
     for p in try(local.scaffold_project.repository.scaffold.pipelines, []) :
     p.name => p.yaml_path
   }
+
+  # Branch the build definitions read their YAML from. Defaults to the
+  # scaffold branch (the YAML only exists there until it is merged); set
+  # repository.scaffold.pipelines_branch (e.g. "main") once it has landed,
+  # so the definitions survive deleting feature/fet-1.
+  scaffold_pipelines_branch = try(local.scaffold_project.repository.scaffold.pipelines_branch, local.scaffold_branch_name)
 }
 
 resource "azuredevops_git_repository_branch" "feature_fet_1" {
@@ -36,36 +43,6 @@ resource "azuredevops_git_repository_branch" "feature_fet_1" {
   name          = local.scaffold_branch_name
   ref_branch    = data.azuredevops_git_repository.this.default_branch
 }
-
-resource "azuredevops_git_repository_file" "devops_folder" {
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch              = "refs/heads/${azuredevops_git_repository_branch.feature_fet_1.name}"
-  file                = "devops/.gitkeep"
-  content             = ""
-  commit_message      = "chore: scaffold devops/ folder"
-  overwrite_on_create = true
-
-  # commit_message is Optional+Computed: AZDO's read-back of "the file's
-  # last commit message" can desync from config once many files share a
-  # branch (concurrent pushes across for_each), causing a perpetual diff
-  # on every plan. Ignore it once created.
-  lifecycle {
-    ignore_changes = [commit_message]
-  }
-}
-
-# Not yet needed: "fabric/" folder marker on the same branch (step 1b).
-# config/config.yaml already lists initial_folders = ["fabric", "devops"];
-# once module.repository (below) is uncommented it creates every folder in
-# that list automatically via its own for_each, superseding this resource.
-# resource "azuredevops_git_repository_file" "fabric_folder" {
-#   repository_id       = data.azuredevops_git_repository.this.id
-#   branch              = "refs/heads/${azuredevops_git_repository_branch.feature_fet_1.name}"
-#   file                = "fabric/.gitkeep"
-#   content             = ""
-#   commit_message      = "chore: scaffold fabric/ folder"
-#   overwrite_on_create = true
-# }
 
 # Repository skeleton mirrored from fabric-enriched-early-warnings-processing
 # (configs/, devops/, fabric/ only). Real content is read from
@@ -75,11 +52,37 @@ resource "azuredevops_git_repository_file" "devops_folder" {
 # to edit this list by hand.
 locals {
   # Text files: pushed with their real content via file(). .whl binaries
-  # are excluded -- see note below.
-  scaffold_text_files = toset([
+  # are excluded -- see note below. Files ending in .tftpl are rendered with
+  # templatefile() and pushed WITHOUT that suffix, so the key (target path)
+  # stays the same as before templating and no state move is needed.
+  # Literal `${{ }}` (Azure DevOps expressions) must be written `$${{ }}`
+  # inside a .tftpl.
+  #
+  # If a plain file and its .tftpl twin both exist (e.g. a stale checkout that
+  # still has the pre-templating file), the .tftpl wins instead of failing
+  # with "Duplicate object key".
+  scaffold_text_files_grouped = {
     for f in fileset("${path.module}/${local.scaffold_source_dir}", "**") :
-    f if !endswith(f, ".whl")
-  ])
+    trimsuffix(f, ".tftpl") => f...
+    if !endswith(f, ".whl")
+  }
+  scaffold_text_files = {
+    for target, sources in local.scaffold_text_files_grouped :
+    target => try([for s in sources : s if endswith(s, ".tftpl")][0], sources[0])
+  }
+
+  # Values substituted into the *.tftpl scaffold files. Defaults reproduce
+  # the previously hard-coded content; override per project under
+  # config.yaml's repository.scaffold.parameters.
+  scaffold_params = try(local.scaffold_project.repository.scaffold.parameters, {})
+  scaffold_template_vars = {
+    agent_pool               = try(local.scaffold_params.agent_pool, var.shared_agent_pool_name)
+    variable_groups          = try(local.scaffold_params.variable_groups, ["fabric-common-deployment", "fabric-common-glb-automation-sdg-deployment", "fabric-glb-automation-sdg-deployment"])
+    approval_environment     = try(local.scaffold_params.approval_environment, "fabric-approval-glb-automation-sdg")
+    build_pipeline_name      = try(local.scaffold_params.build_pipeline_name, "fabric-glb-automation-sdg-main-build")
+    sonar_service_connection = try(local.scaffold_params.sonar_service_connection, "DDA-sqbe")
+    key_vault_url            = try(local.scaffold_params.key_vault_url, "https://kv-bdso-data-enr-dev-01.vault.azure.net/")
+  }
 
   # Binary libraries (.whl): azuredevops_git_repository_file's `content`
   # is a plain string. file() rejects non-UTF8 bytes, and filebase64()
@@ -100,14 +103,21 @@ locals {
 resource "azuredevops_git_repository_file" "scaffold" {
   for_each = local.scaffold_text_files
 
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch              = "refs/heads/${azuredevops_git_repository_branch.feature_fet_1.name}"
-  file                = each.value
-  content             = file("${path.module}/${local.scaffold_source_dir}/${each.value}")
-  commit_message      = "chore: scaffold ${each.value} (mirrored from fabric-enriched-early-warnings-processing)"
+  repository_id = data.azuredevops_git_repository.this.id
+  branch        = "refs/heads/${azuredevops_git_repository_branch.feature_fet_1.name}"
+  file          = each.key
+  content = (
+    endswith(each.value, ".tftpl")
+    ? templatefile("${path.module}/${local.scaffold_source_dir}/${each.value}", local.scaffold_template_vars)
+    : file("${path.module}/${local.scaffold_source_dir}/${each.value}")
+  )
+  commit_message      = "chore: scaffold ${each.key} (mirrored from fabric-enriched-early-warnings-processing)"
   overwrite_on_create = true
 
-  # See devops_folder above: same perpetual commit_message diff.
+  # commit_message is Optional+Computed: AZDO's read-back of "the file's
+  # last commit message" can desync from config once many files share a
+  # branch (concurrent pushes across for_each), causing a perpetual diff
+  # on every plan. Ignore it once created.
   lifecycle {
     ignore_changes = [commit_message]
   }
@@ -138,33 +148,51 @@ resource "azuredevops_build_definition" "scaffold" {
   repository {
     repo_type   = "TfsGit"
     repo_id     = data.azuredevops_git_repository.this.id
-    branch_name = local.scaffold_branch_name
+    branch_name = local.scaffold_pipelines_branch
     yml_path    = each.value
   }
 
   depends_on = [azuredevops_git_repository_file.scaffold]
 }
 
+# Release pipelines allowed to use the (existing, shared) approval
+# Environment named in scaffold.parameters.approval_environment. The
+# Environment and its approver group are NOT created here (D-11); this only
+# lets the pipeline run against it. Empty release_pipelines = nothing done.
+locals {
+  scaffold_release_pipelines = try(local.scaffold_project.repository.scaffold.release_pipelines, [])
+}
+
+module "approval_environment" {
+  source = "./modules/environment"
+  count  = length(local.scaffold_release_pipelines) > 0 ? 1 : 0
+
+  azdo_project_id = var.azdo_project_id
+  name            = local.scaffold_template_vars.approval_environment
+  pipeline_ids = {
+    for name in local.scaffold_release_pipelines :
+    name => azuredevops_build_definition.scaffold[name].id
+  }
+}
+
 # ---------------------------------------------------------------
-# Roadmap (uncomment in order, one step at a time):
+# Roadmap (one step at a time):
 #   1. [ACTIVE] feature/fet-1 branch + devops/configs/fabric scaffold +
-#      build definitions from devops/*.yml (above).
-#   2. module.repository: branch policies + full initial_folders list
-#      -- needs config.yaml's branch_policy block uncommented.
+#      build definitions from devops/*.yml + branch policies + build
+#      validation (above).
+#   2. [ACTIVE] approval Environment: referenced, never created; release
+#      pipeline authorized on it (module.approval_environment).
 #   3. module.pipeline: generic CI/CD build definitions (superseding the
 #      ad hoc azuredevops_build_definition.scaffold above)
 #      -- needs config.yaml's pipeline block uncommented.
-#   4. module.service_connection: per-environment AzureRM service connection
-#      -- needs config.yaml's service_connection block + real
-#         azure_subscription_name/client_id, and TF_VAR_platform_subscription_id
-#         / TF_VAR_azure_tenant_id from env0.
-#   5. module.variable_group: Key Vault-linked variable group
-#      -- needs config.yaml's variable_group block + the real Key Vault name.
-#   6. module.environment: AZDO Environment + approval gate
-#      -- needs config.yaml's environments block (approvers for PRD).
-#   7. cross_workspace_links (config.yaml only, no Terraform resource):
+#   4. Read workspace / Sonar / repo outputs from the Fabric component
+#      instead of passing them as inputs.
+#   5. cross_workspace_links (config.yaml only, no Terraform resource):
 #      declares the Fabric workspace this project's pipelines deploy into,
 #      mirrored on the dda-iac-terraform-fabric side.
+#
+# Out of scope, owned by DSI (D-07, D-12): service connections and the
+# Key Vault-linked variable groups.
 # ---------------------------------------------------------------
 
 #                               (service connection, Key
@@ -215,7 +243,6 @@ locals {
 #   azdo_project_id = var.azdo_project_id
 #   repository_name = each.value.repository.name
 #   default_branch  = try(each.value.repository.default_branch, "main")
-#   initial_folders = try(each.value.repository.initial_folders, ["src", "pipelines", "tests"])
 #   display_name    = try(each.value.display_name, each.key)
 #   technical_owner = each.value.technical_owner
 #   business_owner  = each.value.business_owner
@@ -298,6 +325,63 @@ resource "azuredevops_branch_policy_merge_types" "scaffold" {
   }
 }
 
+# Build validation: the code-review pipeline (pr-code-review) is a required
+# check on every PR into the policy branch (demo feedback 2026-10-27).
+# Pipeline is picked by name from repository.scaffold.pipelines.
+locals {
+  scaffold_build_validation_pipeline = try(local.scaffold_branch_policy.build_validation_pipeline, null)
+}
+
+resource "azuredevops_branch_policy_build_validation" "scaffold" {
+  count      = local.scaffold_build_validation_pipeline != null ? 1 : 0
+  project_id = var.azdo_project_id
+
+  settings {
+    display_name        = "Code review - ${local.scaffold_build_validation_pipeline}"
+    build_definition_id = azuredevops_build_definition.scaffold[local.scaffold_build_validation_pipeline].id
+    valid_duration      = 720 # minutes; forces a fresh run if the PR goes stale
+
+    scope {
+      repository_id  = data.azuredevops_git_repository.this.id
+      repository_ref = "refs/heads/${local.scaffold_policy_branch}"
+      match_type     = "Exact"
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = contains(keys(local.scaffold_pipelines), local.scaffold_build_validation_pipeline)
+      error_message = "branch_policy.build_validation_pipeline must match a name in repository.scaffold.pipelines."
+    }
+  }
+}
+
+# Optional mandatory approval by the repository owner / designated reviewer.
+# Off unless branch_policy.required_reviewer_ids is non-empty. Values are
+# Azure DevOps identity IDs (not emails: the API does not resolve emails; same
+# constraint as D-10), supplied as an input from the ITSM request.
+locals {
+  scaffold_required_reviewer_ids = try(local.scaffold_branch_policy.required_reviewer_ids, [])
+}
+
+resource "azuredevops_branch_policy_auto_reviewers" "scaffold" {
+  count      = length(local.scaffold_required_reviewer_ids) > 0 ? 1 : 0
+  project_id = var.azdo_project_id
+
+  settings {
+    auto_reviewer_ids          = local.scaffold_required_reviewer_ids
+    minimum_number_of_reviewers = 1
+    submitter_can_vote         = false
+    message                    = "Required approval from the repository owner / designated reviewer."
+
+    scope {
+      repository_id  = data.azuredevops_git_repository.this.id
+      repository_ref = "refs/heads/${local.scaffold_policy_branch}"
+      match_type     = "Exact"
+    }
+  }
+}
+
 # Test-only variable group (no Key Vault link yet -- that needs the
 # service connection from step 7, still blocked on real Azure values).
 resource "azuredevops_variable_group" "scaffold_test" {
@@ -325,46 +409,4 @@ resource "azuredevops_variable_group" "scaffold_test" {
 #   ci_yaml_path  = try(each.value.pipeline.ci.yaml_path, "pipelines/azure-pipelines-ci.yml")
 #   cd_yaml_path  = try(each.value.pipeline.cd.yaml_path, "pipelines/azure-pipelines-cd.yml")
 #   min_reviewers = try(each.value.branch_policy.min_reviewers, 2)
-# }
-#
-# # =========================================================
-# # ENVIRONMENT LAYER (DEV / QUA / PRD)
-# # =========================================================
-#
-# # module "service_connection" {
-#   source = "./modules/service_connection"
-#   for_each = local.is_shared_apply ? {} : local.project_env_pairs
-#   azdo_project_id          = var.azdo_project_id
-#   service_connection_name  = "${module.naming_env[each.key].prefix}-sc"
-#   azure_subscription_id    = var.platform_subscription_id
-#   azure_subscription_name  = try(each.value.project.service_connection.azure_subscription_name, "TO-CONFIRM")
-#   azure_tenant_id           = var.azure_tenant_id
-#   service_principal_client_id     = try(each.value.project.service_connection.client_id[each.value.environment], "")
-#   auth_scheme                      = try(each.value.project.service_connection.auth_scheme, "WorkloadIdentityFederation")
-#   service_principal_client_secret = try(var.service_principal_secrets[each.key], null)
-#   tags = module.naming_env[each.key].tags
-# }
-#
-# # module "variable_group" {
-#   source = "./modules/variable_group"
-#   for_each = local.is_shared_apply ? {} : local.project_env_pairs
-#   azdo_project_id      = var.azdo_project_id
-#   name                   = "${each.value.project.repository.name}-vg"
-#   key_vault_name         = each.value.key_vault_name
-#   service_endpoint_id    = module.service_connection[each.key].service_endpoint_id
-#   secret_names            = each.value.project.variable_group.secrets
-#   plain_variables         = { ENVIRONMENT = each.value.environment }
-#   allow_access             = try(each.value.project.variable_group.allow_access, false)
-# }
-#
-# module "environment" {
-#   source = "./modules/environment"
-#
-#   for_each = local.is_shared_apply ? {} : local.project_env_pairs
-#
-#   azdo_project_id  = var.azdo_project_id
-#   name             = module.naming_env[each.key].prefix
-#   environment_code = each.value.environment
-#   approvers        = try(each.value.project.environments[each.value.environment].approvers, [])
-#   min_approvers    = try(each.value.project.environments[each.value.environment].min_approvers, 1)
 # }

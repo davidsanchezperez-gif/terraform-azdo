@@ -10,9 +10,9 @@ Terraform.
 
 Checks performed:
   1. JSON Schema validation (structure, required fields, enums, patterns).
-  2. Secret-reference discipline: every value under a `variable_group.secrets`
-     or `*_secret*`/`*password*`/`*token*`-looking key must resolve through a
-     `kv://` reference somewhere in the project, never a literal value.
+  2. Secret-reference discipline: every value under a
+     `*_secret*`/`*password*`/`*token*`-looking key must be a `kv://`
+     reference, never a literal value.
   3. schema_version compatibility with this repository's supported range.
 
 Exit code is non-zero on any failure, with a readable, actionable message
