@@ -9,15 +9,10 @@ output "azdo_repository_name" {
   value       = data.azuredevops_git_repository.this.name
 }
 
-# Temporary: confirms the feature branch and devops/ folder were created.
+# Temporary: confirms the feature branch was created.
 output "azdo_feature_branch" {
-  description = "Branch created for the devops/ folder test."
+  description = "Branch the scaffold files are committed to."
   value       = azuredevops_git_repository_branch.feature_fet_1.name
-}
-
-output "azdo_devops_folder_path" {
-  description = "File path committed to mark the devops/ folder."
-  value       = azuredevops_git_repository_file.devops_folder.file
 }
 
 # output "repositories" {
