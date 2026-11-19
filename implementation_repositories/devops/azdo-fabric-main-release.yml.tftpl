@@ -1,33 +1,30 @@
 trigger: none
 pr: none
-
 resources:
   pipelines:
     - pipeline: Release
-      source: ${build_pipeline_name}
+      source: ${jsonencode(build_pipeline_name)}
       trigger:
         branches:
           include:
-            - main
-
+            - ${jsonencode(default_branch)}
   repositories:
     - repository: global-support
       type: git
-      name: Fabric Workspaces/fabric-global-cicd
-      ref: refs/heads/main
-
+      name: ${jsonencode("${template_project_name}/${template_repository_name}")}
+      ref: ${jsonencode(template_repository_ref)}
 variables:
   - name: is_framework_repo
     value: true
-  ${join("\n  ", [for g in variable_groups : "- group: ${g}"])}
-
+%{ for group in variable_groups ~}
+  - group: ${jsonencode(group)}
+%{ endfor ~}
 pool:
-  name: ${agent_pool}
-
+  name: ${jsonencode(agent_pool)}
 lockBehavior: sequential
 stages:
--   template: templates/fabric_release.yml@global-support
+  - template: templates/fabric_release.yml@global-support
     parameters:
-        environment: '${approval_environment}'
-        testing_config_file: $(Pipeline.Workspace)/Release/Release/yamls/NB-tests/config.yml
-        run_functional_testing: false
+      environment: ${jsonencode(approval_environment)}
+      testing_config_file: $(Pipeline.Workspace)/Release/Release/yamls/NB-tests/config.yml
+      run_functional_testing: false

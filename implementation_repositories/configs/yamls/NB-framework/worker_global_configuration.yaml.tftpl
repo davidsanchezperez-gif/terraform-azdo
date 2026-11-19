@@ -1,38 +1,32 @@
 configuration:
-  #keyvault identification
   keyvault:
-    - name: enr_keyvault                                    # name of the url
-      url: ${key_vault_url} # Url of the keyvault
-
-  #define custom monitoring SDK keys
+    - name: enr_keyvault
+      url: ${jsonencode(key_vault_url)}
   monitoring:
     workspace_id:
-      keyvault:                               # get data from keyvault
-        name: enr_keyvault                    # name of the keyvault
-        key_name : log-analytics-workspace-id # keyvault key name
+      keyvault:
+        name: enr_keyvault
+        key_name: log-analytics-workspace-id
     access_key:
-      keyvault:                               # get data from keyvault
-        name: enr_keyvault                    # name of the keyvault
-        key_name : log-analytics-primary-key  # keyvault key name
-    init_file: '/lakehouse/default/Files/custom_monitoring_analytics.ini' #location of the monitoring ini
-    log_table_name: NBWorkerFactoryQualityMetrics #name of the Log Analytics Table                
-
-  
-  #define purview SDK keys
+      keyvault:
+        name: enr_keyvault
+        key_name: log-analytics-primary-key
+    init_file: /lakehouse/default/Files/custom_monitoring_analytics.ini
+    log_table_name: NBWorkerFactoryQualityMetrics
   data_governance:
     tenant_id:
-      keyvault:                                   # get data from keyvault
-        name: enr_keyvault                        # name of the keyvault
-        key_name: tenant-id                      # keyvault key name
+      keyvault:
+        name: enr_keyvault
+        key_name: tenant-id
     client_id:
-      keyvault:                                   
-        name: enr_keyvault                        
-        key_name: sp-purview-fabric-client-id                           
+      keyvault:
+        name: enr_keyvault
+        key_name: sp-purview-fabric-client-id
     client_secret:
-      keyvault:                                     
-        name: enr_keyvault                          
-        key_name: sp-purview-fabric-client-secret                       
-    client_name: 
-      keyvault:                               
-        name: enr_keyvault                    
-        key_name: sp-purview-fabric-client-name                       
+      keyvault:
+        name: enr_keyvault
+        key_name: sp-purview-fabric-client-secret
+    client_name:
+      keyvault:
+        name: enr_keyvault
+        key_name: sp-purview-fabric-client-name

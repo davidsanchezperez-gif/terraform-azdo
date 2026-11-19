@@ -1,0 +1,18 @@
+{
+  "schema_version": "0.1.0",
+  "request": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "created_at": "2026-11-11T13:00:00Z",
+    "source": {
+      "system": "first-automation",
+      "run_id": "example-run-001"
+    }
+  },
+  "target": {
+    "project": "platform-automation-processing",
+    "environment": "DEV"
+  },
+  "execution": {
+    "operation": "plan"
+  }
+}

@@ -1,37 +1,83 @@
-# Testing: connectivity to the Azure DevOps repository (repo-level permissions only)
+output "workspace_ids" {
+  description = "IDs of the looked-up (already-existing) workspaces, by name."
+  value       = { for k, m in module.workspace : k => m.id }
+}
+
+output "workspace_git_mapping" {
+  description = "Declared DSI-owned Git mapping, not proof of actual workspace connections. Null branch means no mapping specified."
+  value = {
+    for name, workspace in local.workspaces_by_name :
+    name => workspace.git_integration
+    if try(workspace.git_integration, null) != null
+  }
+}
+
+output "naming_prefix" {
+  description = "The <LAYER><ENV><PROJECT> naming prefix computed for this environment (section 6, policy-as-code) — informational, not yet enforced on any resource in this repo."
+  value       = local.naming_prefix
+}
+
+output "workspace_id" {
+  description = "Compatibility output for a single-workspace config; use workspace_ids for multiple workspaces."
+  value       = length(module.workspace) == 1 ? one([for m in values(module.workspace) : m.id]) : null
+}
+
+output "lakehouse_ids" {
+  value = { for name, m in module.lakehouse : name => m.id }
+}
+
+output "environment_ids" {
+  value = { for name, m in module.environment : name => m.id }
+}
+
+output "notebook_ids" {
+  value = { for name, m in module.notebook : name => m.id }
+}
+
+output "warehouse_ids" {
+  value = { for name, m in module.warehouse : name => m.id }
+}
+
+output "data_pipeline_ids" {
+  value = { for name, m in module.data_pipeline : name => m.id }
+}
+
+output "deployment_pipeline_ids" {
+  value = { for name, m in module.managed_deployment_pipeline : name => m.id }
+}
+
+output "deployment_pipeline_stages" {
+  value = { for name, m in module.managed_deployment_pipeline : name => m.stages }
+}
+
+output "deployment_pipeline_creation_test" {
+  description = "Isolated creation test only; not included in production pipeline variables or stage assignments."
+  value = {
+    for key, pipeline in fabric_deployment_pipeline.creation_test : key => {
+      id     = pipeline.id
+      name   = pipeline.display_name
+      stages = pipeline.stages
+    }
+  }
+}
+
+output "fabric_variable_group_variables" {
+  description = "Generated non-secret variables for the current state's environment; no values from other environment states."
+  value       = local.fabric_variables
+}
+
+output "azdo_managed_by_this_state" {
+  value = local.manage_azdo
+}
+
 output "azdo_repository_id" {
-  description = "Azure DevOps repository ID (connectivity test)."
-  value       = data.azuredevops_git_repository.this.id
+  value = local.manage_azdo ? module.azdo["project"].repository_id : null
 }
 
-output "azdo_repository_name" {
-  description = "Azure DevOps repository name (connectivity test)."
-  value       = data.azuredevops_git_repository.this.name
+output "azdo_pipeline_ids" {
+  value = local.manage_azdo ? module.azdo["project"].pipeline_ids : {}
 }
 
-# Temporary: confirms the feature branch was created.
-output "azdo_feature_branch" {
-  description = "Branch the scaffold files are committed to."
-  value       = azuredevops_git_repository_branch.feature_fet_1.name
+output "azdo_variable_group_ids" {
+  value = local.manage_azdo ? module.azdo_variable_groups["project"].ids : {}
 }
-
-# output "repositories" {
-#   description = "Repository id/URL per project (shared-layer apply only)."
-#   value = {
-#     for key, mod in module.repository : key => {
-#       repository_id = mod.repository_id
-#       remote_url     = mod.remote_url
-#       web_url         = mod.web_url
-#     }
-#   }
-# }
-#
-# output "pipelines" {
-#   description = "CI/CD build definition ids per project (shared-layer apply only)."
-#   value = {
-#     for key, mod in module.pipeline : key => {
-#       ci_definition_id = mod.ci_definition_id
-#       cd_definition_id  = mod.cd_definition_id
-#     }
-#   }
-# }

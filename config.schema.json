@@ -1,0 +1,382 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Fabric and Azure DevOps automation contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project", "environments", "artifacts"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "layer", "technical_owner", "business_owner"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]{2,40}$" },
+        "layer": { "type": "string", "minLength": 1 },
+        "technical_owner": { "type": "string", "format": "email" },
+        "business_owner": {
+          "type": ["string", "null"],
+          "format": "email",
+          "description": "May remain null while DSI confirms the business owner."
+        }
+      }
+    },
+    "environments": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/environment" }
+    },
+    "deployment_pipelines_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Provision Fabric deployment pipelines. Platform disables this during migration of legacy/active pipeline state addresses. Not a pause/resume switch: changing ownership requires a reviewed state migration. Azure DevOps pipelines are unaffected."
+    },
+    "deployment_pipeline_creation_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "stages"],
+      "description": "Isolated pipeline test, independent of production pipeline enablement. No workspace assignments; each optional admins list entry receives pipeline Admin through a separate resource.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "admins": { "$ref": "#/definitions/adminList" },
+        "stages": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["display_name", "description", "is_public"],
+            "properties": {
+              "display_name": { "type": "string", "minLength": 1 },
+              "description": { "type": "string" },
+              "is_public": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "azure_devops": { "$ref": "#/definitions/azureDevOps" },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "name"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["workspace", "lakehouse", "warehouse", "notebook", "data_pipeline", "environment", "deployment_pipeline"]
+          },
+          "name": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "workspace": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name of a declared workspace artifact. DSI provisions workspaces; Terraform only looks them up."
+          },
+          "skip_capacity_state_validation": {
+            "type": "boolean",
+            "default": false,
+            "description": "Workspace lookup only: skip capacity state validation when the caller cannot list capacities. Independently verify the capacity is active before plan/apply to avoid item read failures and state drift."
+          },
+          "role_assignments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["principal", "role"],
+              "properties": {
+                "principal": { "$ref": "#/definitions/principal" },
+                "role": { "type": "string", "enum": ["Admin", "Member", "Contributor", "Viewer"] }
+              }
+            }
+          },
+          "git_integration": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["repository", "branch"],
+            "description": "DSI-owned Git mapping metadata only. Terraform does not connect or synchronize the workspace.",
+            "properties": {
+              "repository": { "type": "string", "minLength": 1 },
+              "branch": { "type": ["string", "null"], "minLength": 1 }
+            }
+          },
+          "environment": { "type": "string", "minLength": 1 },
+          "source": { "type": "string", "minLength": 1 },
+          "principal": { "$ref": "#/definitions/principal" },
+          "admins": { "$ref": "#/definitions/adminList" },
+          "stages": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["display_name", "description", "is_public"],
+              "properties": {
+                "display_name": { "type": "string", "minLength": 1 },
+                "description": { "type": "string" },
+                "is_public": { "type": "boolean" },
+                "workspace": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "depends_on": {
+            "$ref": "#/definitions/stringList",
+            "description": "References must point backwards in the supported phase order, validated by Terraform."
+          }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "type": { "const": "workspace" } } },
+            "else": {
+              "properties": { "name": { "pattern": "^[a-z][a-z0-9_-]{2,60}$" } }
+            }
+          },
+          {
+            "if": { "properties": { "type": { "enum": ["lakehouse", "warehouse", "environment", "data_pipeline", "notebook"] } } },
+            "then": { "required": ["workspace"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "notebook" } } },
+            "then": {
+              "required": ["environment", "source"],
+              "properties": { "source": { "pattern": "\\.py$" } }
+            }
+          },
+          {
+            "if": { "properties": { "type": { "const": "deployment_pipeline" } } },
+            "then": {
+              "required": ["stages"],
+              "oneOf": [
+                { "required": ["principal"] },
+                { "required": ["admins"] }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Per-environment DSI metadata. Capacity and baseline admin groups remain DSI-owned.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "capacity_id": { "type": "string" },
+          "admin_group": { "type": "string" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "environment": {
+      "type": "string",
+      "enum": ["FET", "INT", "LAB", "DEV", "QUA", "PRD"]
+    },
+    "principal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "type": { "type": "string", "enum": ["User", "Group", "ServicePrincipal", "ServicePrincipalProfile"] }
+      }
+    },
+    "adminList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/definitions/principal" }
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!refs/heads/)[A-Za-z0-9][A-Za-z0-9._/-]*$"
+    },
+    "stringList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "azureDevOps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["management_environment", "project_id", "repository", "scaffold_parameters", "pipelines", "branch_policy", "fabric_variable_group"],
+      "properties": {
+        "management_environment": { "$ref": "#/definitions/environment" },
+        "management": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Terraform ownership controls, not runtime switches. Detach managed state before disabling; prevent_destroy blocks deletion. Re-enabling existing resources requires explicit adoption.",
+          "properties": {
+            "branches": { "type": "boolean", "default": true },
+            "scaffold_files": { "type": "boolean", "default": true },
+            "notebook_sources": {
+              "type": "boolean",
+              "default": true,
+              "description": "Copy initial notebook sources into code/notebooks/. Disabling existing copies requires a reviewed state-retirement migration to preserve remote files."
+            },
+            "notebook_files": { "type": "boolean", "default": true },
+            "pipelines": { "type": "boolean", "default": true },
+            "branch_policies": { "type": "boolean", "default": true },
+            "branch_permissions": { "type": "boolean", "default": true },
+            "variable_groups": { "type": "boolean", "default": true },
+            "variable_group_authorizations": { "type": "boolean", "default": true },
+            "shared_variable_group_authorizations": { "type": "boolean", "default": false },
+            "template_repository_authorizations": { "type": "boolean", "default": true },
+            "environment_authorizations": { "type": "boolean", "default": true },
+            "additional_authorizations": { "type": "boolean", "default": true }
+          }
+        },
+        "project_id": { "type": "string", "format": "uuid" },
+        "fabric_variable_group": { "type": "string", "minLength": 1 },
+        "fabric_bindings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["workspace", "lakehouse", "environment"],
+          "properties": {
+            "workspace": { "type": "string", "minLength": 1 },
+            "lakehouse": { "type": "string", "minLength": 1 },
+            "environment": { "type": "string", "minLength": 1 },
+            "deployment_pipeline": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional production deployment pipeline artifact used for template aliases. Omit when no production pipeline is declared; isolated creation tests are not bindings."
+            },
+            "data_pipeline": { "type": "string", "minLength": 1 }
+          }
+        },
+        "repository": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "default_branch", "scaffold"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "default_branch": { "$ref": "#/definitions/branch" },
+            "existing_branches": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "#/definitions/branch" },
+              "description": "Managed branches to import on adoption. Excludes the DSI-owned default branch."
+            },
+            "scaffold": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["branch", "source_dir"],
+              "properties": {
+                "branch": { "$ref": "#/definitions/branch" },
+                "source_dir": { "type": "string", "minLength": 1 },
+                "pipelines_branch": { "$ref": "#/definitions/branch" },
+                "exclude_paths": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": { "type": "string", "minLength": 1 },
+                  "description": "Exact scaffold output paths to leave unmanaged, including template output names."
+                }
+              }
+            }
+          }
+        },
+        "scaffold_parameters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["agent_pool", "variable_groups", "approval_environment", "build_pipeline_name", "sonar_service_connection", "key_vault_url", "template_project_name", "template_repository_name"],
+          "properties": {
+            "agent_pool": { "type": "string", "minLength": 1 },
+            "variable_groups": { "$ref": "#/definitions/stringList" },
+            "approval_environment": { "type": "string", "minLength": 1 },
+            "build_pipeline_name": { "type": "string", "minLength": 1 },
+            "sonar_service_connection": { "type": "string", "minLength": 1 },
+            "key_vault_url": { "type": "string", "pattern": "^https://[^/]+\\.vault\\.azure\\.net/?$" },
+            "template_project_name": { "type": "string", "minLength": 1 },
+            "template_repository_name": { "type": "string", "minLength": 1 },
+            "template_repository_ref": { "type": "string", "pattern": "^refs/(heads|tags)/.+" },
+            "template_project_id": { "type": "string", "format": "uuid" }
+          }
+        },
+        "pipelines": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["yaml_path"],
+            "properties": {
+              "yaml_path": { "type": "string", "pattern": "^devops/.+\\.ya?ml$" },
+              "authorize_approval": { "type": "boolean" },
+              "queue_status": { "type": "string", "enum": ["enabled", "paused", "disabled"] }
+            }
+          }
+        },
+        "branch_policy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["branch", "build_validation_pipeline"],
+          "properties": {
+            "branch": { "$ref": "#/definitions/branch" },
+            "min_reviewers": { "type": "integer", "minimum": 1 },
+            "require_comment_resolution": { "type": "boolean" },
+            "squash_merge_only": { "type": "boolean" },
+            "require_codeowners": { "type": "boolean" },
+            "codeowners_emails": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "format": "email" }
+            },
+            "build_validation_pipeline": { "type": "string", "minLength": 1 },
+            "required_reviewer_ids": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "format": "uuid" }
+            },
+            "contributors_group_descriptor": { "type": ["string", "null"] }
+          }
+        },
+        "variable_groups": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "variables": { "type": "object", "additionalProperties": { "type": "string" } },
+              "key_vault": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name", "service_endpoint_id", "secret_names"],
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "service_endpoint_id": { "type": "string", "format": "uuid" },
+                  "secret_names": { "allOf": [{ "$ref": "#/definitions/stringList" }], "minItems": 1 }
+                }
+              }
+            },
+            "oneOf": [
+              { "required": ["variables"], "not": { "required": ["key_vault"] } },
+              { "required": ["key_vault"], "properties": { "variables": { "maxProperties": 0 } } }
+            ]
+          }
+        },
+        "additional_authorizations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["resource_id", "type", "pipelines"],
+            "properties": {
+              "resource_id": { "type": "string", "minLength": 1 },
+              "type": { "type": "string", "enum": ["endpoint", "queue", "repository"] },
+              "pipelines": { "allOf": [{ "$ref": "#/definitions/stringList" }], "minItems": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
+# Terraform
 .terraform/
-.terraform.lock.hcl.bak
 *.tfstate
 *.tfstate.*
 crash.log
@@ -9,10 +9,11 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 *.tfplan
-plan.json
-*.tfvars
-!environments/*/terraform.tfvars
+
+# Local variables that may contain secrets
+*.auto.tfvars
 .env
-__pycache__/
-*.pyc
+
+# Editor / OS
 .DS_Store
+.vscode/

@@ -1,0 +1,66 @@
+schema_version: "1.1.0"
+project:
+  name: readonly-project
+  layer: DDA
+  technical_owner: engineer@example.com
+  business_owner: null
+environments: [DEV]
+azure_devops:
+  management_environment: DEV
+  project_id: "44444444-4444-4444-8444-444444444444"
+  management:
+    branches: false
+    scaffold_files: false
+    notebook_files: false
+    pipelines: false
+    branch_policies: false
+    branch_permissions: false
+    variable_groups: false
+    variable_group_authorizations: false
+    shared_variable_group_authorizations: false
+    template_repository_authorizations: false
+    environment_authorizations: false
+    additional_authorizations: false
+  repository:
+    name: existing-repository
+    default_branch: main
+    existing_branches: [feature/scaffold, develop]
+    scaffold:
+      branch: feature/scaffold
+      source_dir: implementation_repositories
+  scaffold_parameters:
+    agent_pool: existing-pool
+    variable_groups: [shared-group, generated-group]
+    approval_environment: existing-approval
+    build_pipeline_name: existing-build
+    sonar_service_connection: existing-sonar
+    key_vault_url: https://example.vault.azure.net/
+    template_project_name: Existing Templates
+    template_repository_name: existing-templates
+  pipelines:
+    existing-build:
+      yaml_path: devops/azdo-fabric-main-build.yml
+      queue_status: paused
+  branch_policy:
+    branch: develop
+    build_validation_pipeline: existing-build
+    require_codeowners: false
+  fabric_variable_group: generated-group
+artifacts:
+  - type: workspace
+    name: Existing Workspace
+  - type: lakehouse
+    name: lh_readonly
+    workspace: Existing Workspace
+  - type: warehouse
+    name: wh_readonly
+    workspace: Existing Workspace
+  - type: environment
+    name: env_readonly
+    workspace: Existing Workspace
+  - type: notebook
+    name: nb_readonly
+    workspace: Existing Workspace
+    environment: env_readonly
+    source: ./notebooks/notebook-content.py
+    depends_on: [lh_readonly, env_readonly]

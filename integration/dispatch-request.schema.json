@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fabric env0 dispatch request (draft)",
+  "description": "Logical contract between the upstream automation and the env0 integration adapter. This is not an env0 REST API request body.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "request", "target", "execution"],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "created_at", "source"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Unique request identifier used for deduplication and audit correlation."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Request creation time in ISO 8601 format."
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["system", "run_id"],
+          "properties": {
+            "system": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Name of the upstream automation that produced this request."
+            },
+            "run_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Upstream pipeline or automation execution identifier."
+            }
+          }
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "environment"],
+      "properties": {
+        "project": {
+          "const": "platform-automation-processing"
+        },
+        "environment": {
+          "enum": ["FET", "INT", "DEV", "QUA", "PRD"]
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation"],
+      "properties": {
+        "operation": {
+          "const": "plan",
+          "description": "Requests a plan only. Applying changes remains subject to env0's existing approval controls."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,198 @@
+# Legacy SDG project contract, selected explicitly by config_path (proposal section 8).
+# Validated against config.schema.json in the pipeline (control 6.1) before any plan/apply.
+schema_version: "1.1.0"
+
+project:
+  name: data-points-model
+  layer: ENR
+  technical_owner: david.sanchezperez@novobanco.pt
+  business_owner:   # [TO CONFIRM]
+
+environments:
+  - FET
+  - DEV
+  - QUA
+  - PRD
+
+# Only the DEV env0 state owns these project-level AZDO resources. Other
+# environment states must use their own workspace/artifact configuration.
+azure_devops:
+  management_environment: DEV
+  # Ownership controls, not runtime switches. Disabling an owned resource
+  # requires explicit state handoff first; prevent_destroy blocks deletion.
+  # These values preserve the last successful deployment.
+  management:
+    branches: true
+    scaffold_files: true
+    notebook_files: true
+    pipelines: true
+    branch_policies: false
+    branch_permissions: false
+    variable_groups: true
+    variable_group_authorizations: true
+    shared_variable_group_authorizations: false
+    template_repository_authorizations: true
+    environment_authorizations: false
+    additional_authorizations: true
+  project_id: "9e815e73-ed22-44ba-8cc5-581b598f83ba"
+  repository:
+    name: fabric-glb-automation-sdg
+    # Adopt these pre-existing branches through Terraform import, without resetting their commits.
+    existing_branches:
+      - feature/fet-1
+      - develop
+    # Other managed branches are created from default_branch.
+    default_branch: main
+    scaffold:
+      branch: feature/fet-1
+      source_dir: implementation_repositories
+      # Preserve the implementation repository's existing README.
+      exclude_paths: [README.md]
+      # Set to main only AFTER merging feature/fet-1 -> develop -> main.
+      # pipelines_branch: main
+  scaffold_parameters:
+    agent_pool: fabric-default-agent-pool
+    variable_groups:
+      - fabric-common-deployment
+      - fabric-common-glb-automation-sdg-deployment_2
+      - fabric-glb-automation-sdg-deployment
+    approval_environment: fabric-approval-glb
+    build_pipeline_name: fabric-glb-automation-sdg-main-build
+    sonar_service_connection: DDA-sqbe
+    key_vault_url: "https://kv-bdso-data-enr-dev-01.vault.azure.net/" # Confirm with DSI.
+    template_project_name: Fabric Workspaces
+    template_repository_name: fabric-global-cicd
+    template_repository_ref: refs/heads/main
+  pipelines:
+    fabric-glb-automation-sdg-main-build:
+      yaml_path: devops/azdo-fabric-main-build.yml
+      queue_status: paused
+    fabric-glb-automation-sdg-pr-code-review:
+      yaml_path: devops/azdo-fabric-main-build-pr.yml
+      queue_status: paused
+    fabric-glb-automation-sdg-main-release:
+      yaml_path: devops/azdo-fabric-main-release.yml
+      # DSI owns the Environment pipeline authorization and must verify access before activation.
+      authorize_approval: false
+      queue_status: paused
+  branch_policy:
+    # Policies/branch ACLs are left untouched when branch is listed in existing_branches.
+    branch: develop # Avoid duplicating project-level policies inherited on main.
+    min_reviewers: 2
+    require_comment_resolution: true
+    squash_merge_only: true
+    require_codeowners: true
+    codeowners_emails:
+      - david.sanchezperez@novobanco.pt
+    build_validation_pipeline: fabric-glb-automation-sdg-pr-code-review
+    required_reviewer_ids: [] # AZDO identity IDs, not emails.
+    contributors_group_descriptor: null # DSI must supply to restrict bypass/force-push.
+  fabric_variable_group: fabric-glb-automation-sdg-deployment
+  fabric_bindings:
+    workspace: "DDA DEV Fabric Automation SDG"
+    lakehouse: lh_data_points_model
+    environment: envrt_data_points_spark
+    deployment_pipeline: pl_data_points_model
+    # Optional primary data pipeline for LakehousePipelineName and environment aliases.
+    data_pipeline: dp_data_points_ingest
+  # Optional additional groups (plain values or Key Vault secret NAMES).
+  # Test replacement uses the AZDO baseline's non-secret test variables.
+  # The remaining shared group stays DSI-owned, including its pipeline authorizations.
+  variable_groups:
+    fabric-common-glb-automation-sdg-deployment_2:
+      variables:
+        environment: DEV
+        hello: world
+  # Optional pipeline-scoped endpoint/agent queue authorizations by resource ID.
+  additional_authorizations: {}
+  # Step 7: build and provision wheels -- intentionally deferred.
+
+# "workspace" entries are NOT created by this Terraform — DSI provisions
+# workspaces via ITSM (proposal section I.2). `name` must be the exact
+# display name of a workspace that already exists; modules/workspace only
+# looks it up (data source), it never creates one.
+artifacts:
+  - type: workspace
+    name: "DDA DEV Fabric Automation SDG"
+    role_assignments: [
+      # role_assignments:
+      #   - principal:
+      #       id: "<object-id>"
+      #       type: Group
+      #     role: Contributor
+      #   - principal:
+      #       id: "<object-id>"
+      #       type: User
+      #   role: Viewer
+    ]
+
+  # Lakehouse names only allow letters, digits and underscores (no hyphens).
+  - type: lakehouse
+    name: lh_data_points_model
+    workspace: "DDA DEV Fabric Automation SDG"
+
+  - type: lakehouse
+    name: lh_data_points_model_2
+    workspace: "DDA DEV Fabric Automation SDG"
+
+  - type: notebook
+    name: nb_data_points_ingest
+    workspace: "DDA DEV Fabric Automation SDG"
+    environment: envrt_data_points_spark
+    source: "./notebooks/notebook-content.py"
+    depends_on: [lh_data_points_model, envrt_data_points_spark]
+
+  - type: notebook
+    name: nb_data_points_ingest_2
+    workspace: "DDA DEV Fabric Automation SDG"
+    environment: envrt_data_points_spark
+    source: "./notebooks/notebook-content.py"
+    depends_on: [lh_data_points_model_2, envrt_data_points_spark]
+
+  - type: data_pipeline
+    name: dp_data_points_ingest
+    workspace: "DDA DEV Fabric Automation SDG"
+    depends_on: [lh_data_points_model]
+
+  - type: data_pipeline
+    name: dp_data_points_ingest_2
+    workspace: "DDA DEV Fabric Automation SDG"
+    depends_on: [lh_data_points_model_2]
+
+  - type: environment
+    name: envrt_data_points_spark
+    workspace: "DDA DEV Fabric Automation SDG"
+
+  - type: deployment_pipeline
+    name: pl_data_points_model
+    principal:
+      id: d8bd2c0a-6023-4000-a0e9-7a1914bafc49
+      type: User
+    stages:
+      - display_name: Development
+        description: Development stage for Data Points Model.
+        is_public: false
+        workspace: "DDA DEV Fabric Automation SDG"
+      - display_name: Test
+        description: Test stage for Data Points Model.
+        is_public: false
+
+# Informational, per-environment metadata (section 8: "Per-environment
+# parameters"). Workspace capacity and the CONTRIBUTOR group are owned and
+# managed by DSI's provisioning automation (sections I.2 / 5) — nothing in
+# this repo currently reads these values; they're kept here as the
+# documented source of truth for humans/other tooling until a future
+# artifact type in this repo needs its own environment-specific override.
+parameters:
+  FET:
+    capacity_id: "kv://data-points-model/fet/capacity-id"
+    admin_group: "GAZDTFAB_ENRFETDATAPOINTSMODEL_CONTRIBUTOR"
+  DEV:
+    capacity_id: "kv://data-points-model/dev/capacity-id"
+    admin_group: "GAZDTFAB_ENRDEVDATAPOINTSMODEL_CONTRIBUTOR"
+  QUA:
+    capacity_id: "kv://data-points-model/qua/capacity-id"
+    admin_group: "GAZDTFAB_ENRQUADATAPOINTSMODEL_CONTRIBUTOR"
+  PRD:
+    capacity_id: "kv://data-points-model/prd/capacity-id"
+    admin_group: "GAZDTFAB_ENRPRDDATAPOINTSMODEL_CONTRIBUTOR"

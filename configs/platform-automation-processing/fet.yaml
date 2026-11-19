@@ -1,0 +1,35 @@
+# Use a NEW FET env0 state with environment=FET; no AZDO resources are managed.
+schema_version: "1.1.0"
+project:
+  name: platform-automation-processing
+  layer: GLB
+  technical_owner: david.sanchezperez@novobanco.pt
+  business_owner: null
+environments: [FET]
+artifacts:
+  - type: workspace
+    name: GLB FET PLATFORM AUTOMATION PROCESSING
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: feature/fet-1
+  - type: workspace
+    name: GLB FET PLATFORM AUTOMATION
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: feature/fet-1
+  - type: lakehouse
+    name: lh_platform_processing
+    workspace: GLB FET PLATFORM AUTOMATION
+  - type: environment
+    name: envrt_platform_processing_spark
+    workspace: GLB FET PLATFORM AUTOMATION PROCESSING
+  - type: notebook
+    name: nb_platform_processing_ingest
+    workspace: GLB FET PLATFORM AUTOMATION PROCESSING
+    environment: envrt_platform_processing_spark
+    source: ./notebooks/notebook-content.py
+    depends_on: [lh_platform_processing, envrt_platform_processing_spark]

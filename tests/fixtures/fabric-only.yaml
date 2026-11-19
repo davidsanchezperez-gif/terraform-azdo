@@ -1,0 +1,22 @@
+schema_version: "1.0.0"
+project:
+  name: legacy-project
+  layer: DDA
+  technical_owner: engineer@example.com
+  business_owner: null
+environments: [DEV]
+artifacts:
+  - type: workspace
+    name: Existing Workspace
+  - type: lakehouse
+    name: lh_legacy
+    workspace: Existing Workspace
+  - type: environment
+    name: env_legacy
+    workspace: Existing Workspace
+  - type: notebook
+    name: nb-legacy
+    workspace: Existing Workspace
+    environment: env_legacy
+    source: ./notebooks/notebook-content.py
+    depends_on: [lh_legacy, env_legacy]

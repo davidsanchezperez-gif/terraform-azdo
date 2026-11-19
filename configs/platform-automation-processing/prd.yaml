@@ -1,0 +1,35 @@
+# Use a NEW PRD env0 state with environment=PRD; no AZDO resources are managed.
+schema_version: "1.1.0"
+project:
+  name: platform-automation-processing
+  layer: GLB
+  technical_owner: david.sanchezperez@novobanco.pt
+  business_owner: null
+environments: [PRD]
+artifacts:
+  - type: workspace
+    name: GLB PRD PLATFORM AUTOMATION PROCESSING
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: null
+  - type: workspace
+    name: GLB PRD PLATFORM AUTOMATION
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: null
+  - type: lakehouse
+    name: lh_platform_processing
+    workspace: GLB PRD PLATFORM AUTOMATION
+  - type: environment
+    name: envrt_platform_processing_spark
+    workspace: GLB PRD PLATFORM AUTOMATION PROCESSING
+  - type: notebook
+    name: nb_platform_processing_ingest
+    workspace: GLB PRD PLATFORM AUTOMATION PROCESSING
+    environment: envrt_platform_processing_spark
+    source: ./notebooks/notebook-content.py
+    depends_on: [lh_platform_processing, envrt_platform_processing_spark]

@@ -1,58 +1,27 @@
-variable "environment" {
-  description = "Target environment layer: DEV, QUA or PRD. Empty string selects the shared/bootstrap layer."
+variable "config_path" {
   type        = string
+  description = "Project/environment YAML under configs/, relative to the Terraform root (contract, section 8)."
+  default     = "./configs/platform-automation-processing/dev.yaml"
+}
+
+variable "environment" {
+  type        = string
+  description = "Target environment (FET/INT/LAB/DEV/QUA/PRD). Empty preserves the existing DEV default."
   default     = ""
 
   validation {
-    condition     = contains(["", "DEV", "QUA", "PRD"], var.environment)
-    error_message = "environment must be empty (shared layer), DEV, QUA or PRD."
+    condition     = var.environment == "" || contains(["FET", "INT", "LAB", "DEV", "QUA", "PRD"], var.environment)
+    error_message = "environment must be one of: FET, INT, LAB, DEV, QUA, PRD."
   }
 }
 
 variable "azdo_org_service_url" {
-  description = "Azure DevOps organization URL, e.g. https://dev.azure.com/<org>."
   type        = string
+  description = "Organization containing the DSI-provisioned Azure DevOps project and repository."
   default     = "https://dev.azure.com/novobanco"
-}
 
-variable "azdo_project_name" {
-  description = "Display name of the existing Azure DevOps project (provisioned by DSI). Not used in API calls: the SPN lacks project-level access, see azdo_project_id."
-  type        = string
-  default     = "Fabric Workspaces"
-}
-
-variable "azdo_project_id" {
-  description = "GUID of the existing Azure DevOps project (Project Settings > Overview). Required because the provider validates project_id as a UUID client-side; the project name is rejected."
-  type        = string
-  default     = "9e815e73-ed22-44ba-8cc5-581b598f83ba"
-}
-
-variable "azdo_repository_name" {
-  description = "Name of the existing Git repository the SPN has Contributor access to."
-  type        = string
-  default     = "fabric-glb-automation-sdg"
-}
-
-variable "config_file" {
-  description = "Path to the config.yaml that declares the projects to provision."
-  type        = string
-  default     = "config/config.yaml"
-}
-
-variable "shared_agent_pool_name" {
-  description = "Name of the shared build-agent pool provisioned by DSI."
-  type        = string
-  default     = "fabric-default-agent-pool"
-}
-
-# variable "default_sonarqube_service_connection" {
-#   description = "Default SonarQube service connection used by CI pipelines."
-#   type        = string
-#   default     = "DDA-sqbe"
-# }
-
-variable "additional_tags" {
-  description = "Extra tags merged into local.common_tags."
-  type        = map(string)
-  default     = {}
+  validation {
+    condition     = startswith(var.azdo_org_service_url, "https://")
+    error_message = "azdo_org_service_url must be an HTTPS URL."
+  }
 }

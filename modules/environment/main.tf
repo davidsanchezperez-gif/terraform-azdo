@@ -1,28 +1,14 @@
-############################################################
-# modules/environment
-#
-# References an AZDO Environment that ALREADY exists and authorizes
-# pipelines to use it. It never creates the Environment or attaches
-# approval checks: the environments are shared approver groups
-# (e.g. fabric-approval-csp, fabric-approval-fcc) owned and managed
-# outside this repository, one group serving many repositories
-# (demo feedback 2026-10-27, docs/DECISIONS_LOG.md D-11).
-#
-# What a new repository needs is for its release pipeline to be
-# allowed to run against that environment, so the approval gate
-# applies to it without a manual "Permit" click.
-############################################################
+# fabric_environment (Spark configuration, libraries, etc. attached to the
+# workspace).
 
-data "azuredevops_environment" "this" {
-  project_id = var.azdo_project_id
-  name       = var.name
+resource "fabric_environment" "this" {
+  display_name = var.name
+  workspace_id = var.workspace_id
 }
 
-resource "azuredevops_pipeline_authorization" "this" {
-  for_each = var.pipeline_ids
-
-  project_id  = var.azdo_project_id
-  resource_id = data.azuredevops_environment.this.id
-  type        = "environment"
-  pipeline_id = each.value
+resource "fabric_spark_environment_settings" "this" {
+  environment_id     = fabric_environment.this.id
+  workspace_id       = var.workspace_id
+  publication_status = "Published"
+  runtime_version    = "2.0"
 }

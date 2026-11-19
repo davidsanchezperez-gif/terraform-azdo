@@ -1,0 +1,11 @@
+schema_version: "1.1.0"
+project:
+  name: invalid-project
+  layer: DDA
+  technical_owner: engineer@example.com
+  business_owner: null
+environments: [DEV]
+artifacts:
+  - type: workspace
+    name: Existing Workspace
+    depends_on: [missing_artifact]

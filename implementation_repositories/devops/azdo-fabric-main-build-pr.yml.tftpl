@@ -1,50 +1,47 @@
 name: pr-code-quality
 trigger: none
-
-pr:
-- main
-- develop
-
-
+pr: none
 resources:
-    repositories:
-    -   repository: global-support
-        type: git
-        name: Fabric Workspaces/fabric-global-cicd
-        ref: main
+  repositories:
+    - repository: global-support
+      type: git
+      name: ${jsonencode("${template_project_name}/${template_repository_name}")}
+      ref: ${jsonencode(template_repository_ref)}
 pool:
-    name: ${agent_pool}
+  name: ${jsonencode(agent_pool)}
 variables:
--   name: sonarqube_on
+  - name: sonarqube_on
     value: true
--   name: unit_tests_on
+  - name: unit_tests_on
     value: false
--   name: is_develop_branch
-    value: $${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/develop') }}
--   name: is_framework_repo
+  - name: is_develop_branch
+    value: $${{ eq(variables['Build.SourceBranch'], 'refs/heads/${policy_branch}') }}
+  - name: is_framework_repo
     value: true
--   name: copy_configs
+  - name: copy_configs
     value: true
--   name: copy_orquestration_files
+  - name: copy_orquestration_files
+    value: false
+  - name: has_environment
+    value: false
+  - name: aggregationEnabled
     value: true
--   name: has_environment
-    value: true
--   name: aggregationEnabled
-    value: true
-${join("\n", [for g in variable_groups : "-   group: ${g}"])}
+%{ for group in variable_groups ~}
+  - group: ${jsonencode(group)}
+%{ endfor ~}
 stages:
--   template: templates/extra_code_quality.yml@global-support
+  - template: templates/extra_code_quality.yml@global-support
     parameters:
-        stageName: extra_validations
-        stageDisplayName: Code Quality - Extra Validations
-        globalSupportRepoAlias: global-support
-        verificationOutputPath: $(Build.ArtifactStagingDirectory)/verification-results
-        yamlSourceDir: $(Agent.BuildDirectory)/current-repo/configs/yamls
-        pythonSourceDir: $(Agent.BuildDirectory)/current-repo/code
-        excludedYamlFiles: '**/_deprecated/**,worker_global_configuration.yaml'
-        sonarServiceConnection: ${sonar_service_connection}
-        sonarProjectKey: $(sonarqubeProjectKey)
-        cliProjectName: $(sonarqubeProjectName)
-        sonarqube_on: true
-        aggregationEnabled: $${{variables.aggregationEnabled}}
-        sonarSources: fabric,configs,orquestrator,extracted_sql
+      stageName: extra_validations
+      stageDisplayName: Code Quality - Extra Validations
+      globalSupportRepoAlias: global-support
+      verificationOutputPath: $(Build.ArtifactStagingDirectory)/verification-results
+      yamlSourceDir: $(Agent.BuildDirectory)/current-repo/configs/yamls
+      pythonSourceDir: $(Agent.BuildDirectory)/current-repo/code
+      excludedYamlFiles: '**/_deprecated/**,worker_global_configuration.yaml'
+      sonarServiceConnection: ${jsonencode(sonar_service_connection)}
+      sonarProjectKey: $(sonarqubeProjectKey)
+      cliProjectName: $(sonarqubeProjectName)
+      sonarqube_on: true
+      aggregationEnabled: $${{ variables.aggregationEnabled }}
+      sonarSources: fabric,configs,code

@@ -1,31 +1,40 @@
 resources:
-    repositories:
-    -   repository: global-support
-        type: git
-        name: Fabric Workspaces/fabric-global-cicd
-        ref: refs/heads/main
+  repositories:
+    - repository: global-support
+      type: git
+      name: ${jsonencode("${template_project_name}/${template_repository_name}")}
+      ref: ${jsonencode(template_repository_ref)}
 trigger:
-- main
-- develop
+  branches:
+    include:
+      - ${jsonencode(default_branch)}
+      - ${jsonencode(policy_branch)}
+pr: none
 pool:
-    name: ${agent_pool}
+  name: ${jsonencode(agent_pool)}
 variables:
--   name: sonarqube_on
+  - name: sonarqube_on
     value: true
--   name: unit_tests_on
+  - name: unit_tests_on
     value: false
--   name: is_develop_branch
-    value: $${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/develop') }}
--   name: is_hotfix_branch
+  - name: is_develop_branch
+    value: $${{ eq(variables['Build.SourceBranch'], 'refs/heads/${policy_branch}') }}
+  - name: is_hotfix_branch
     value: $${{ startsWith(variables['Build.SourceBranch'], 'refs/heads/hotfix') }}
--   name: is_framework_repo
+  - name: is_framework_repo
     value: true
--   name: copy_configs
+  - name: copy_configs
     value: true
--   name: copy_orquestration_files
-    value: true
--   name: has_environment
-    value: true
-${join("\n", [for g in variable_groups : "-   group: ${g}"])}
+  - name: copy_orquestration_files
+    value: false
+  - name: has_environment
+    value: false
+%{ for group in variable_groups ~}
+  - group: ${jsonencode(group)}
+%{ endfor ~}
 stages:
--   template: templates/fabric_build.yml@global-support
+  - template: templates/fabric_build.yml@global-support
+    parameters:
+      run_ensure_azdo_git_connection_exists_and_update_workspace_from_git: false
+      run_update_notebook_references: false
+      run_publish_environment: false

@@ -1,0 +1,35 @@
+# Use a NEW QUA env0 state with environment=QUA; no AZDO resources are managed.
+schema_version: "1.1.0"
+project:
+  name: platform-automation-processing
+  layer: GLB
+  technical_owner: david.sanchezperez@novobanco.pt
+  business_owner: null
+environments: [QUA]
+artifacts:
+  - type: workspace
+    name: GLB QUA PLATFORM AUTOMATION PROCESSING
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: null
+  - type: workspace
+    name: GLB QUA PLATFORM AUTOMATION
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: null
+  - type: lakehouse
+    name: lh_platform_processing
+    workspace: GLB QUA PLATFORM AUTOMATION
+  - type: environment
+    name: envrt_platform_processing_spark
+    workspace: GLB QUA PLATFORM AUTOMATION PROCESSING
+  - type: notebook
+    name: nb_platform_processing_ingest
+    workspace: GLB QUA PLATFORM AUTOMATION PROCESSING
+    environment: envrt_platform_processing_spark
+    source: ./notebooks/notebook-content.py
+    depends_on: [lh_platform_processing, envrt_platform_processing_spark]
