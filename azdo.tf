@@ -195,5 +195,6 @@ module "azdo_variable_groups" {
   ]
 }
 
-# Step 7: wheel build/publication intentionally deferred by request.
-# It must be implemented as an explicit build/publish pipeline, not file() on .whl.
+# Wheels are not built nor committed through the scaffold: the FET Spark
+# Environment consumes the pre-built wheels from the central OneLake store
+# (modules/environment -> scripts/environment_libraries_sync.py).

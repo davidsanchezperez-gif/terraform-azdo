@@ -1,0 +1,47 @@
+# Orchestration Settings
+# Configuration for platform automation orchestration
+
+version: "1.0.0"
+environment: FET
+
+# Scheduling configuration
+scheduling:
+  default_timezone: "Europe/Lisbon"
+  retry_policy:
+    max_retries: 3
+    retry_delay_seconds: 300
+    exponential_backoff: true
+
+# Dependency resolution
+dependencies:
+  enable_cross_workspace: true
+  dependency_timeout_minutes: 60
+
+# Monitoring and alerting
+monitoring:
+  enable_metrics: true
+  enable_alerts: true
+  alert_channels:
+    - email
+    - teams
+
+# Resource limits
+resource_limits:
+  max_concurrent_pipelines: 10
+  max_execution_time_minutes: 240
+  default_memory_gb: 16
+  default_cores: 4
+
+# Data quality gates
+quality_gates:
+  enable_validation: true
+  fail_on_quality_errors: true
+  validation_rules:
+    - type: schema_validation
+      enabled: true
+    - type: row_count_check
+      enabled: true
+      min_threshold: 1
+    - type: null_check
+      enabled: true
+      max_null_percentage: 5.0

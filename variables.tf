@@ -25,3 +25,9 @@ variable "azdo_org_service_url" {
     error_message = "azdo_org_service_url must be an HTTPS URL."
   }
 }
+
+variable "environment_library_sync_enabled" {
+  type        = bool
+  description = "Run scripts/environment_libraries_sync.py for environment artifacts that declare `libraries`. Off by default so plans/tests never call Fabric; env0 enables it per environment (TF_VAR_environment_library_sync_enabled=true). Requires python3 on the runner."
+  default     = false
+}

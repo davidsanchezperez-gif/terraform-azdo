@@ -22,14 +22,9 @@ artifacts:
       repository: fabric-glb-platform-automation-processing
       branch: null
   - type: lakehouse
-    name: lh_platform_processing
+    name: GLB_PRD_LH_PlatformProcessing
     workspace: GLB PRD PLATFORM AUTOMATION
   - type: environment
-    name: envrt_platform_processing_spark
+    name: GLB_PRD_ENV_PlatformProcessingSpark
     workspace: GLB PRD PLATFORM AUTOMATION PROCESSING
-  - type: notebook
-    name: nb_platform_processing_ingest
-    workspace: GLB PRD PLATFORM AUTOMATION PROCESSING
-    environment: envrt_platform_processing_spark
-    source: ./notebooks/notebook-content.py
-    depends_on: [lh_platform_processing, envrt_platform_processing_spark]
+  # Notebooks are created only in FET and promoted through the release process

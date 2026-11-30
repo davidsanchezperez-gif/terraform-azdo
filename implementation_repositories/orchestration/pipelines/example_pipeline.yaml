@@ -1,0 +1,64 @@
+# Example Pipeline Definition
+# Template for data processing pipelines
+
+pipeline:
+  name: example_data_processing
+  description: "Example pipeline for platform automation processing"
+  version: "1.0.0"
+
+  # Pipeline metadata
+  metadata:
+    owner: platform-team
+    schedule: "0 2 * * *"  # Daily at 2 AM
+    tags:
+      - processing
+      - automation
+      - example
+
+  # Source configuration
+  sources:
+    - name: source_lakehouse
+      type: lakehouse
+      lakehouse_name: GLB_FET_LH_PlatformProcessing
+      path: "Tables/raw_data"
+
+  # Processing steps
+  steps:
+    - name: validate_input
+      type: notebook
+      notebook: GLB_FET_NB_Helper_v001
+      function: validate_dataframe_schema
+      parameters:
+        expected_columns:
+          - id
+          - timestamp
+          - value
+
+    - name: transform_data
+      type: notebook
+      notebook: GLB_FET_NB_PlatformProcessingIngest
+      depends_on:
+        - validate_input
+      environment: GLB_FET_ENV_PlatformProcessingSpark
+
+    - name: quality_check
+      type: notebook
+      notebook: GLB_FET_NB_Helper_v001
+      function: add_audit_columns
+      depends_on:
+        - transform_data
+
+  # Destination configuration
+  destinations:
+    - name: target_lakehouse
+      type: lakehouse
+      lakehouse_name: GLB_FET_LH_PlatformProcessing
+      path: "Tables/processed_data"
+      write_mode: append
+
+  # Error handling
+  on_failure:
+    action: notify_and_retry
+    notification_channels:
+      - email
+    max_retries: 3

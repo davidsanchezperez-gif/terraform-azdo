@@ -17,13 +17,14 @@
 
 # The SPN only has Contributor on this repository, not project-level
 # access, so we never resolve the project by name (azuredevops_project
-# requires project read permission). The provider validates project_id
-# as a UUID client-side, so the project's real GUID is required here
-# (var.azdo_project_id) -- the project name cannot be substituted.
-data "azuredevops_git_repository" "this" {
-  project_id = var.azdo_project_id
-  name       = var.azdo_repository_name
-}
+# requires project read permission). Repository lookups are now handled
+# in azdo_branches.tf using project_id and repository name from config YAML.
+
+# [OBSOLETE] Legacy data source replaced by azdo_branches.tf:
+# data "azuredevops_git_repository" "this" {
+#   project_id = var.azdo_project_id
+#   name       = var.azdo_repository_name
+# }
 
 # data "azuredevops_project" "this" {
 #   name = var.azdo_project_name

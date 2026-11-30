@@ -17,31 +17,31 @@ data "azuredevops_git_repository" "this" {
 # ---- Starter scaffolding, committed on top of the initial empty commit ----
 
 resource "azuredevops_git_repository_file" "readme" {
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch               = "refs/heads/${var.default_branch}"
-  file                 = "README.md"
-  content              = templatefile("${path.module}/templates/README.md.tftpl", {
-    display_name                  = var.display_name
-    technical_owner                = var.technical_owner
-    business_owner                 = var.business_owner
-    itsm_ticket                    = coalesce(var.itsm_ticket, "n/a")
-    environments                    = join(", ", var.target_environments)
-    default_branch                  = var.default_branch
-    min_reviewers                   = var.min_reviewers
-    ci_yaml_path                    = var.ci_yaml_path
-    cd_yaml_path                    = var.cd_yaml_path
+  repository_id = data.azuredevops_git_repository.this.id
+  branch        = "refs/heads/${var.default_branch}"
+  file          = "README.md"
+  content = templatefile("${path.module}/templates/README.md.tftpl", {
+    display_name    = var.display_name
+    technical_owner = var.technical_owner
+    business_owner  = var.business_owner
+    itsm_ticket     = coalesce(var.itsm_ticket, "n/a")
+    environments    = join(", ", var.target_environments)
+    default_branch  = var.default_branch
+    min_reviewers   = var.min_reviewers
+    ci_yaml_path    = var.ci_yaml_path
+    cd_yaml_path    = var.cd_yaml_path
     # sonarqube_service_connection    = var.sonarqube_service_connection
   })
-  commit_message       = "chore: scaffold README (managed by dda-iac-terraform-azdo)"
+  commit_message      = "chore: scaffold README (managed by dda-iac-terraform-azdo)"
   overwrite_on_create = true
 }
 
 resource "azuredevops_git_repository_file" "gitignore" {
   repository_id       = data.azuredevops_git_repository.this.id
-  branch               = "refs/heads/${var.default_branch}"
-  file                 = ".gitignore"
-  content              = templatefile("${path.module}/templates/gitignore.tftpl", {})
-  commit_message       = "chore: scaffold .gitignore"
+  branch              = "refs/heads/${var.default_branch}"
+  file                = ".gitignore"
+  content             = templatefile("${path.module}/templates/gitignore.tftpl", {})
+  commit_message      = "chore: scaffold .gitignore"
   overwrite_on_create = true
 
   depends_on = [azuredevops_git_repository_file.readme]
@@ -50,47 +50,47 @@ resource "azuredevops_git_repository_file" "gitignore" {
 resource "azuredevops_git_repository_file" "codeowners" {
   count = var.require_codeowners ? 1 : 0
 
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch               = "refs/heads/${var.default_branch}"
-  file                 = "CODEOWNERS"
-  content              = templatefile("${path.module}/templates/CODEOWNERS.tftpl", {
+  repository_id = data.azuredevops_git_repository.this.id
+  branch        = "refs/heads/${var.default_branch}"
+  file          = "CODEOWNERS"
+  content = templatefile("${path.module}/templates/CODEOWNERS.tftpl", {
     codeowners_emails = var.codeowners_emails
   })
-  commit_message       = "chore: scaffold CODEOWNERS"
+  commit_message      = "chore: scaffold CODEOWNERS"
   overwrite_on_create = true
 
   depends_on = [azuredevops_git_repository_file.gitignore]
 }
 
 resource "azuredevops_git_repository_file" "ci_pipeline_yaml" {
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch               = "refs/heads/${var.default_branch}"
-  file                 = var.ci_yaml_path
-  content              = templatefile("${path.module}/templates/azure-pipelines-ci.yml.tftpl", {
-    display_name                  = var.display_name
-    default_branch                 = var.default_branch
-    agent_pool_name                = var.agent_pool_name
-    variable_group_name            = "${var.repository_name}-vg"
+  repository_id = data.azuredevops_git_repository.this.id
+  branch        = "refs/heads/${var.default_branch}"
+  file          = var.ci_yaml_path
+  content = templatefile("${path.module}/templates/azure-pipelines-ci.yml.tftpl", {
+    display_name        = var.display_name
+    default_branch      = var.default_branch
+    agent_pool_name     = var.agent_pool_name
+    variable_group_name = "${var.repository_name}-vg"
     # sonarqube_service_connection   = var.sonarqube_service_connection
   })
-  commit_message       = "chore: scaffold CI pipeline definition"
+  commit_message      = "chore: scaffold CI pipeline definition"
   overwrite_on_create = true
 
   depends_on = [azuredevops_git_repository_file.codeowners]
 }
 
 resource "azuredevops_git_repository_file" "cd_pipeline_yaml" {
-  repository_id       = data.azuredevops_git_repository.this.id
-  branch               = "refs/heads/${var.default_branch}"
-  file                 = var.cd_yaml_path
-  content              = templatefile("${path.module}/templates/azure-pipelines-cd.yml.tftpl", {
-    display_name          = var.display_name
-    default_branch         = var.default_branch
-    agent_pool_name        = var.agent_pool_name
-    variable_group_name    = "${var.repository_name}-vg"
-    environment_names       = var.environment_names
+  repository_id = data.azuredevops_git_repository.this.id
+  branch        = "refs/heads/${var.default_branch}"
+  file          = var.cd_yaml_path
+  content = templatefile("${path.module}/templates/azure-pipelines-cd.yml.tftpl", {
+    display_name        = var.display_name
+    default_branch      = var.default_branch
+    agent_pool_name     = var.agent_pool_name
+    variable_group_name = "${var.repository_name}-vg"
+    environment_names   = var.environment_names
   })
-  commit_message       = "chore: scaffold CD/promotion pipeline definition"
+  commit_message      = "chore: scaffold CD/promotion pipeline definition"
   overwrite_on_create = true
 
   depends_on = [azuredevops_git_repository_file.ci_pipeline_yaml]
@@ -111,7 +111,7 @@ resource "azuredevops_branch_policy_min_reviewers" "this" {
     scope {
       repository_id  = data.azuredevops_git_repository.this.id
       repository_ref = "refs/heads/${var.default_branch}"
-      match_type      = "Exact"
+      match_type     = "Exact"
     }
   }
 
@@ -126,7 +126,7 @@ resource "azuredevops_branch_policy_comment_resolution" "this" {
     scope {
       repository_id  = data.azuredevops_git_repository.this.id
       repository_ref = "refs/heads/${var.default_branch}"
-      match_type      = "Exact"
+      match_type     = "Exact"
     }
   }
 }
@@ -136,15 +136,15 @@ resource "azuredevops_branch_policy_merge_types" "this" {
   project_id = var.azdo_project_id
 
   settings {
-    allow_squash                   = true
-    allow_rebase_and_fast_forward  = false
-    allow_basic_no_fast_forward    = false
-    allow_rebase_with_merge        = false
+    allow_squash                  = true
+    allow_rebase_and_fast_forward = false
+    allow_basic_no_fast_forward   = false
+    allow_rebase_with_merge       = false
 
     scope {
       repository_id  = data.azuredevops_git_repository.this.id
       repository_ref = "refs/heads/${var.default_branch}"
-      match_type      = "Exact"
+      match_type     = "Exact"
     }
   }
 }
@@ -183,7 +183,7 @@ resource "azuredevops_git_permissions" "protect_default_branch" {
 
   permissions = {
     GenericContribute = "Deny" # no direct push (also covers branch deletion via push); changes land exclusively via reviewed PR
-    ForcePush          = "Deny"
-    PolicyExempt        = "Deny" # cannot bypass branch policies
+    ForcePush         = "Deny"
+    PolicyExempt      = "Deny" # cannot bypass branch policies
   }
 }

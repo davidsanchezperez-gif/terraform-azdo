@@ -62,12 +62,12 @@ resource "azuredevops_branch_policy_build_validation" "ci_required" {
   settings {
     display_name        = "CI - ${var.ci_yaml_path}"
     build_definition_id = azuredevops_build_definition.ci.id
-    valid_duration       = 720 # minutes; forces a fresh run if the PR goes stale
+    valid_duration      = 720 # minutes; forces a fresh run if the PR goes stale
 
     scope {
       repository_id  = var.repository_id
       repository_ref = "refs/heads/${var.default_branch}"
-      match_type      = "Exact"
+      match_type     = "Exact"
     }
   }
 }

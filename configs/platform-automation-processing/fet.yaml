@@ -71,8 +71,8 @@ azure_devops:
   fabric_variable_group: fabric-glb-platform-automation-processing-deployment
   fabric_bindings:
     workspace: GLB FET PLATFORM AUTOMATION PROCESSING
-    lakehouse: lh_platform_processing
-    environment: envrt_platform_processing_spark
+    lakehouse: GLB_FET_LH_PlatformProcessing
+    environment: GLB_FET_ENV_PlatformProcessingSpark
   # No SDG test group. DSI owns all shared-resource authorizations.
   variable_groups: {}
   additional_authorizations: {}
@@ -150,14 +150,32 @@ artifacts:
       repository: fabric-glb-platform-automation-processing
       branch: null
   - type: lakehouse
-    name: lh_platform_processing
+    name: GLB_FET_LH_PlatformProcessing
     workspace: GLB FET PLATFORM AUTOMATION
   - type: environment
-    name: envrt_platform_processing_spark
+    name: GLB_FET_ENV_PlatformProcessingSpark
     workspace: GLB FET PLATFORM AUTOMATION PROCESSING
+    # FET only: all wheels + environment.yml from the central store
+    # GLB_PRD_LH_ManagementEnvironment (workspace "GLB PRD Management Environment").
+    # Applied by scripts/environment_libraries_sync.py when env0 sets
+    # TF_VAR_environment_library_sync_enabled=true. Bump revision after new
+    # wheels land in To_install to force a re-sync.
+    libraries:
+      source_workspace_id: 11f9dc9f-6300-40ea-b10b-b74a5c28ede0
+      source_lakehouse_id: 2c967405-42a8-4e37-8df7-2a520f9225b5
+      source_path: Files/To_install
+      public_libraries: PublicLibraries/environment.yml
+      prune: true
+      revision: "2026-11-30"
   - type: notebook
-    name: nb_platform_processing_ingest
+    name: GLB_FET_NB_PlatformProcessingIngest
     workspace: GLB FET PLATFORM AUTOMATION PROCESSING
-    environment: envrt_platform_processing_spark
+    environment: GLB_FET_ENV_PlatformProcessingSpark
     source: ./notebooks/notebook-content.py
-    depends_on: [lh_platform_processing, envrt_platform_processing_spark]
+    depends_on: [GLB_FET_LH_PlatformProcessing, GLB_FET_ENV_PlatformProcessingSpark]
+  - type: notebook
+    name: GLB_FET_NB_Helper_v001
+    workspace: GLB FET PLATFORM AUTOMATION PROCESSING
+    environment: GLB_FET_ENV_PlatformProcessingSpark
+    source: ./notebooks/helper-notebook.py
+    depends_on: [GLB_FET_ENV_PlatformProcessingSpark]

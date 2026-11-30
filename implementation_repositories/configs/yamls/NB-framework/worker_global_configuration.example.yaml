@@ -1,0 +1,47 @@
+# Worker Global Configuration Example
+# This is an example configuration based on the .tftpl template
+# Actual values are injected by Terraform during deployment
+
+configuration:
+  # Key Vault configuration
+  keyvault:
+    - name: enr_keyvault
+      url: "https://kv-bdso-data-enr-dev-01.vault.azure.net/"
+
+  # Monitoring configuration (Log Analytics)
+  monitoring:
+    workspace_id:
+      keyvault:
+        name: enr_keyvault
+        key_name: log-analytics-workspace-id
+    access_key:
+      keyvault:
+        name: enr_keyvault
+        key_name: log-analytics-primary-key
+    init_file: /lakehouse/default/Files/custom_monitoring_analytics.ini
+    log_table_name: NBWorkerFactoryQualityMetrics
+
+  # Data Governance configuration (Purview/Microsoft Fabric)
+  data_governance:
+    tenant_id:
+      keyvault:
+        name: enr_keyvault
+        key_name: tenant-id
+    client_id:
+      keyvault:
+        name: enr_keyvault
+        key_name: sp-purview-fabric-client-id
+    client_secret:
+      keyvault:
+        name: enr_keyvault
+        key_name: sp-purview-fabric-client-secret
+    client_name:
+      keyvault:
+        name: enr_keyvault
+        key_name: sp-purview-fabric-client-name
+
+# [TO CONFIRM] Values to be parameterized per environment:
+# - Key Vault URL (different per DEV/INT/QUA/PRD)
+# - Log table names (may differ per environment)
+# - Service Principal configurations
+# - Workspace-specific settings

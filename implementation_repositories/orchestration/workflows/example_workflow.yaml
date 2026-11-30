@@ -1,0 +1,101 @@
+# Example Workflow Definition
+# Multi-step workflow orchestrating multiple pipelines
+
+workflow:
+  name: daily_processing_workflow
+  description: "Daily data processing workflow"
+  version: "1.0.0"
+
+  # Workflow metadata
+  metadata:
+    owner: platform-team
+    schedule: "0 1 * * *"  # Daily at 1 AM
+    tags:
+      - daily
+      - orchestration
+      - multi-step
+
+  # Workflow stages
+  stages:
+    - name: preparation
+      description: "Prepare environment and validate prerequisites"
+      parallel: false
+      tasks:
+        - name: check_dependencies
+          type: script
+          script: |
+            # Check if source data is available
+            # Validate workspace connectivity
+            # Verify Spark environment status
+
+        - name: load_configuration
+          type: notebook
+          notebook: GLB_FET_NB_Helper_v001
+          function: load_configuration
+          parameters:
+            lakehouse_name: GLB_FET_LH_PlatformProcessing
+            config_path: "Files/config/processing_config.yaml"
+
+    - name: ingestion
+      description: "Data ingestion stage"
+      depends_on:
+        - preparation
+      parallel: true
+      tasks:
+        - name: ingest_source_a
+          type: pipeline
+          pipeline: example_data_processing
+          parameters:
+            source: source_a
+
+        - name: ingest_source_b
+          type: pipeline
+          pipeline: example_data_processing
+          parameters:
+            source: source_b
+
+    - name: processing
+      description: "Data processing and transformation"
+      depends_on:
+        - ingestion
+      parallel: false
+      tasks:
+        - name: transform_and_enrich
+          type: notebook
+          notebook: GLB_FET_NB_PlatformProcessingIngest
+          environment: GLB_FET_ENV_PlatformProcessingSpark
+
+    - name: quality_assurance
+      description: "Data quality validation"
+      depends_on:
+        - processing
+      parallel: false
+      tasks:
+        - name: validate_output
+          type: notebook
+          notebook: GLB_FET_NB_Helper_v001
+          function: validate_dataframe_schema
+
+        - name: log_metrics
+          type: notebook
+          notebook: GLB_FET_NB_Helper_v001
+          function: log_execution_metrics
+
+  # Success criteria
+  success_criteria:
+    - all_stages_completed: true
+    - quality_checks_passed: true
+
+  # Notifications
+  notifications:
+    on_success:
+      - type: email
+        recipients:
+          - platform-team@novobanco.pt
+    on_failure:
+      - type: email
+        recipients:
+          - platform-team@novobanco.pt
+        priority: high
+      - type: teams
+        channel: platform-alerts

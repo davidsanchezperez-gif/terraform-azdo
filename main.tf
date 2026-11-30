@@ -83,8 +83,11 @@ module "environment" {
   source   = "./modules/environment"
   for_each = { for a in try(local.artifacts_by_type["environment"], []) : a.name => a }
 
-  name         = each.value.name
-  workspace_id = module.workspace[each.value.workspace].id
+  name                 = each.value.name
+  workspace_id         = module.workspace[each.value.workspace].id
+  libraries            = try(each.value.libraries, null)
+  library_sync_enabled = var.environment_library_sync_enabled
+  library_sync_script  = "${path.root}/scripts/environment_libraries_sync.py"
 
   depends_on = [module.azdo, module.lakehouse, module.warehouse]
 }

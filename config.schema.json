@@ -88,6 +88,20 @@
             }
           },
           "environment": { "type": "string", "minLength": 1 },
+          "libraries": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source_workspace_id", "source_lakehouse_id"],
+            "description": "Environment only: reconcile custom wheels and environment.yml from a central OneLake folder (scripts/environment_libraries_sync.py). Bump revision to force a re-sync after new wheels are dropped.",
+            "properties": {
+              "source_workspace_id": { "$ref": "#/definitions/uuid" },
+              "source_lakehouse_id": { "$ref": "#/definitions/uuid" },
+              "source_path": { "type": "string", "pattern": "^Files(/[^/]+)*$", "default": "Files/To_install" },
+              "public_libraries": { "type": "string", "pattern": "\\.ya?ml$", "default": "PublicLibraries/environment.yml" },
+              "prune": { "type": "boolean", "default": true },
+              "revision": { "type": "string", "minLength": 1 }
+            }
+          },
           "source": { "type": "string", "minLength": 1 },
           "principal": { "$ref": "#/definitions/principal" },
           "admins": { "$ref": "#/definitions/adminList" },
@@ -116,12 +130,16 @@
           {
             "if": { "properties": { "type": { "const": "workspace" } } },
             "else": {
-              "properties": { "name": { "pattern": "^[a-z][a-z0-9_-]{2,60}$" } }
+              "properties": { "name": { "pattern": "^([a-z][a-z0-9_-]{2,60}|[A-Z]{2,5}_(FET|INT|LAB|DEV|QUA|PRD)_[A-Z]{2,4}_[A-Za-z0-9_]{1,80})$" } }
             }
           },
           {
             "if": { "properties": { "type": { "enum": ["lakehouse", "warehouse", "environment", "data_pipeline", "notebook"] } } },
             "then": { "required": ["workspace"] }
+          },
+          {
+            "if": { "properties": { "type": { "const": "environment" } } },
+            "else": { "not": { "required": ["libraries"] } }
           },
           {
             "if": { "properties": { "type": { "const": "notebook" } } },
@@ -156,6 +174,10 @@
     }
   },
   "definitions": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
     "environment": {
       "type": "string",
       "enum": ["FET", "INT", "LAB", "DEV", "QUA", "PRD"]

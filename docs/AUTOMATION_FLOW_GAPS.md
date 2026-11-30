@@ -24,11 +24,21 @@ Do not mark a gap as closed without recording supporting evidence.
 - Platform FET no longer publishes notebook source copies into `code/`.
   The existing copy is retained in Azure DevOps and released from Terraform
   state without deletion. Notebook creation in Fabric remains enabled.
-- Step 6 will use **dq_framework** and **functional_testing_framework**.
-- Wheels will be built through Azure DevOps CI/CD and published as
-  **pipeline artifacts**, not to an Azure Artifacts feed.
-- Library installation and Spark Environment publication will be performed
-  through CI/CD, initially **in DEV only**.
+- **2026-11-30 (supersedes the 2026-11-17 build decision):** step 6 consumes
+  the **pre-built wheels** maintained by the platform team in
+  `GLB_PRD_LH_ManagementEnvironment/Files/To_install` (workspace
+  "GLB PRD Management Environment"): all six `.whl` files plus
+  `PublicLibraries/environment.yml`. No wheel is built in this repo or in
+  AZDO, and nothing is published to a feed.
+- Installation and Spark Environment publication run **in FET only**
+  (`GLB_FET_ENV_PlatformProcessingSpark`) through
+  `scripts/environment_libraries_sync.py`, invoked by Terraform
+  (`modules/environment`, `terraform_data.library_sync`) when env0 sets
+  `TF_VAR_environment_library_sync_enabled=true`. Other environments receive
+  libraries through promotion, not through this script.
+- `sparksettings.json` in the same folder is **not applied** yet:
+  `fabric_spark_environment_settings` already owns Spark settings
+  [TO CONFIRM content and owner with Ana].
 - Step 7, Fabric deployment pipelines, remains **disabled by decision**.
   Do not re-enable it as part of the wheel implementation.
 - The diagnostic pipeline and Bash workspace probe are retired. Existing
@@ -45,7 +55,7 @@ Do not mark a gap as closed without recording supporting evidence.
 | 3. Configure repository, pipelines and policies | Three AZDO pipelines provisioned in a paused state. Policies on the existing `develop` branch are neither managed nor verified. | G04, G05 |
 | 4. Create Lakehouse, Data Pipelines and Environment | Lakehouse and Spark Environment implemented in separate workspaces. Data Pipelines are outside the current scope. | Real execution validation in G10 |
 | 5. Create and provision notebooks | Direct creation in Fabric remains enabled from IaC source files. Both source copying into `code/` and Git definition publication are disabled for Platform. Existing source copy retained unmanaged. | G06 |
-| 6. Build, publish and install wheels | Implementation pending; source locations and versions of both libraries require confirmation. | G07, G08, G09 |
+| 6. Build, publish and install wheels | Source confirmed (central OneLake store, no build). FET installation implemented with an idempotent script driven by Terraform; real env0 execution pending. | G09, G10 |
 | 7. Create Fabric deployment pipelines | Production disabled; legacy and v2 pipelines retained without destruction. User confirmed isolated two-stage test creation; two Users now configured in an Admin list, pending apply. | D07 |
 | 8. Create variable groups | Generated group and pipeline authorization implemented for FET; shared group reused. Other environments do not manage their own groups. | G05, G11 |
 
@@ -167,19 +177,26 @@ change mechanism still requires the ownership decision in G06.
   Terraform to preserve existing pipelines during upgrades. No diagnostic
   pipeline is configured.
 
-## Agreed wheel implementation sequence
+## Agreed wheel implementation sequence (revised 2026-11-30)
 
-1. **G07:** obtain source locations, versions and library dependencies.
-2. **G08:** implement builds and publication as a pipeline artifact.
-3. **G05:** complete permission and compatibility checks for the selected
-   CI/CD flow; these checks can proceed alongside the previous tasks.
-4. **G09:** implement installation and DEV Spark Environment publication.
-5. **G10:** authorize execution of the selected pipeline and validate the
-   actual DEV result.
+1. **G07 (closed):** source is `Files/To_install` in
+   `GLB_PRD_LH_ManagementEnvironment` (workspace `11f9dc9f-…`, lakehouse
+   `2c967405-…`), declared in `fet.yaml` -> `artifacts[environment].libraries`.
+2. **G08 (not applicable):** no build; the platform team publishes the wheels.
+3. **G09 (implemented, not executed):** `scripts/environment_libraries_sync.py`
+   lists the source, uploads missing wheels, prunes staged wheels no longer
+   in the source, imports `environment.yml` only if it changed, and publishes
+   only when needed. Offline tests: `tests/python/`.
+4. **G05 / G10:** before enabling the flag in env0, confirm that the
+   deployment SPN can **read** the PRD management lakehouse (OneLake, scope
+   `storage.azure.com`) and **write** the FET Environment, that `python3` is
+   available on the runner, and how the provider authenticates (client
+   secret vs OIDC). Then validate imports in a new Spark session.
 
-Do not enable all three existing pipelines indiscriminately: review their
-templates and promotion stages before activation. The wheel flow must remain
-limited to DEV and work with step 7 disabled.
+Re-sync after the platform team drops new wheels: bump
+`libraries.revision` in `fet.yaml` (Terraform only re-runs the script when
+the Environment, the `libraries` block or the script change). Step 7 stays
+disabled.
 
 ## Evidence and closure
 
@@ -197,6 +214,7 @@ containing secrets.
 | 2026-11-17 | G03 | In progress: per-file commits accepted; manual PR procedure documented. Final pipeline branch configuration and real PR/merge validation remain pending. | Explicit user acceptance in this conversation and the Step 2 procedure above; no PR created or merged as part of this documentation change. | Commit model accepted by project owner; operational validation pending |
 | 2026-11-17 | G03, G06 | Platform source copying into `code/` disabled by user decision; existing copy retained remotely through state retirement. Fabric notebook provisioning unchanged. | Mocked migration plan/apply and repeat plan passed without file destruction; real env0 apply pending. | Operational validation pending |
 | 2026-11-17 | G07-G09 | Scope agreed: two frameworks, pipeline artifact, CI/CD installation in DEV only. Implementation not started; library sources missing. | User decision; technical execution evidence pending. | Pending |
+| 2026-11-30 | G07-G10 | Scope changed: consume all pre-built wheels + environment.yml from `GLB_PRD_LH_ManagementEnvironment/Files/To_install`; install in FET only; no build (G08 n/a). Sync script and Terraform wiring implemented behind `environment_library_sync_enabled` (default false). | User decision; screenshots of the store shared by Ana; 14 offline pytest cases, `terraform validate` OK. No real execution. | Operational validation pending |
 
 ## References
 
