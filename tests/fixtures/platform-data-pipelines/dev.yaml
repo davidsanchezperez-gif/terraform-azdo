@@ -1,0 +1,19 @@
+schema_version: "1.1.0"
+project:
+  name: platform-automation-processing
+  layer: GLB
+  technical_owner: test@example.com
+  business_owner: null
+environments: [DEV]
+deployment_pipelines_enabled: false
+additional_fabric_environments: [FET]
+artifacts:
+  - type: workspace
+    name: GLB DEV PLATFORM AUTOMATION PROCESSING
+  - type: workspace
+    name: GLB FET PLATFORM AUTOMATION
+  - type: workspace
+    name: GLB FET PLATFORM AUTOMATION PROCESSING
+  - type: data_pipeline
+    name: dp_processing
+    workspace: GLB DEV PLATFORM AUTOMATION PROCESSING

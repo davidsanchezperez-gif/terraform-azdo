@@ -42,15 +42,15 @@ module "active_deployment_pipeline" {
   ]
 }
 
-# Existing diagnostic pipeline, before its single Admin grant becomes a list.
+# Simulate both historical diagnostic role-address formats for retirement.
 resource "fabric_deployment_pipeline" "creation_test" {
-  for_each = {
-    processing = yamldecode(file("./configs/platform-automation-processing/dev.yaml")).deployment_pipeline_creation_test
-  }
-
-  display_name = each.value.name
-  description  = each.value.description
-  stages       = each.value.stages
+  for_each     = toset(["processing"])
+  display_name = "pl_platform_processing_empty_test"
+  description  = "Creation-only test with two empty stages and no workspace assignments."
+  stages = [
+    { display_name = "DEV", description = "Empty DEV stage.", is_public = false },
+    { display_name = "QUA", description = "Empty QUA stage.", is_public = false },
+  ]
 
   lifecycle {
     prevent_destroy = true
@@ -58,11 +58,14 @@ resource "fabric_deployment_pipeline" "creation_test" {
 }
 
 resource "fabric_deployment_pipeline_role_assignment" "creation_test_admin" {
-  for_each = fabric_deployment_pipeline.creation_test
-
-  deployment_pipeline_id = each.value.id
+  for_each = {
+    processing                                  = "d8bd2c0a-6023-4000-a0e9-7a1914bafc49"
+    "User:d8bd2c0a-6023-4000-a0e9-7a1914bafc49" = "d8bd2c0a-6023-4000-a0e9-7a1914bafc49"
+    "User:16c3c641-ec5e-4723-9110-0cac26be3419" = "16c3c641-ec5e-4723-9110-0cac26be3419"
+  }
+  deployment_pipeline_id = fabric_deployment_pipeline.creation_test["processing"].id
   principal = {
-    id   = "d8bd2c0a-6023-4000-a0e9-7a1914bafc49"
+    id   = each.value
     type = "User"
   }
   role = "Admin"
@@ -72,10 +75,7 @@ resource "fabric_deployment_pipeline_role_assignment" "creation_test_admin" {
   }
 }
 
-output "creation_test_id" {
-  value = fabric_deployment_pipeline.creation_test["processing"].id
-}
-
-output "creation_test_admin_id" {
-  value = fabric_deployment_pipeline_role_assignment.creation_test_admin["processing"].id
+resource "terraform_data" "fabric_dev_workspace_probe" {
+  count = 1
+  input = "previous probe"
 }

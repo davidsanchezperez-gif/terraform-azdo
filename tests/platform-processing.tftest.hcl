@@ -25,6 +25,51 @@ mock_provider "azuredevops" {
   }
 }
 
+run "empty_state_platform_bootstrap" {
+  state_key = "platform-empty-state"
+  command   = apply
+  assert {
+    condition = (
+      length(local.azdo_existing_branches) == 0 &&
+      module.azdo["project"].managed_branch_names == toset(["feature/fet-1"]) &&
+      !module.azdo["project"].branch_policies_managed &&
+      length(azuredevops_git_repository_file.notebook) == 0 &&
+      length(output.workspace_ids) == 10 &&
+      length(output.azdo_pipeline_ids) == 3 &&
+      length(output.azdo_variable_group_ids) == 2 &&
+      local.environment == "FET" &&
+      local.azdo.management_environment == "FET" &&
+      keys(output.lakehouse_ids) == ["lh_platform_processing"] &&
+      keys(output.environment_ids) == ["envrt_platform_processing_spark"] &&
+      keys(output.notebook_ids) == ["nb_platform_processing_ingest"] &&
+      keys(output.platform_additional_fabric_ids) == ["DEV", "INT", "PRD", "QUA"] &&
+      alltrue([
+        for items in values(output.platform_additional_fabric_ids) :
+        keys(items.lakehouse_ids) == ["lh_platform_processing"] &&
+        keys(items.environment_ids) == ["envrt_platform_processing_spark"] &&
+        keys(items.notebook_ids) == ["nb_platform_processing_ingest"]
+      ])
+    )
+    error_message = "A single empty-state apply must provision all configured Platform artifacts without managing develop."
+  }
+}
+
+run "empty_state_repeat_plan" {
+  state_key = "platform-empty-state"
+  command   = plan
+  assert {
+    condition = (
+      module.azdo["project"].managed_branch_names == toset(["feature/fet-1"]) &&
+      length(local.azdo_existing_branches) == 0 &&
+      output.lakehouse_ids == run.empty_state_platform_bootstrap.lakehouse_ids &&
+      output.environment_ids == run.empty_state_platform_bootstrap.environment_ids &&
+      output.notebook_ids == run.empty_state_platform_bootstrap.notebook_ids &&
+      output.platform_additional_fabric_ids == run.empty_state_platform_bootstrap.platform_additional_fabric_ids
+    )
+    error_message = "A repeated Platform plan must preserve artifact IDs and leave develop unmanaged."
+  }
+}
+
 run "legacy_notebook_source_state" {
   state_key = "notebook-source-retirement"
   command   = apply
@@ -129,15 +174,6 @@ run "shared_pipeline_admin_list_reordered" {
   }
 }
 
-run "creation_test_rejects_workspace_assignment" {
-  state_key = "invalid-pipeline-creation-test"
-  command   = plan
-  variables {
-    config_path = "./tests/fixtures/pipeline-test-with-workspace.yaml"
-  }
-  expect_failures = [fabric_deployment_pipeline.creation_test["processing"]]
-}
-
 run "legacy_pipeline_state" {
   state_key = "pipeline-retirement"
   command   = apply
@@ -149,19 +185,11 @@ run "legacy_pipeline_state" {
 run "legacy_pipeline_retirement_plan" {
   state_key = "pipeline-retirement"
   command   = plan
-  override_resource {
-    target = module.azdo["project"].azuredevops_git_repository_branch.project["develop"]
-    values = { id = "33333333-3333-4333-8333-333333333333:develop" }
-  }
 }
 
 run "retire_all_pipelines_and_deploy_remaining_resources" {
   state_key = "pipeline-retirement"
   command   = apply
-  override_resource {
-    target = module.azdo["project"].azuredevops_git_repository_branch.project["develop"]
-    values = { id = "33333333-3333-4333-8333-333333333333:develop" }
-  }
   assert {
     condition = (
       toset(keys(module.deployment_pipeline)) == toset(["pl_platform_lakehouse", "pl_platform_processing"]) &&
@@ -170,13 +198,10 @@ run "retire_all_pipelines_and_deploy_remaining_resources" {
       length(output.deployment_pipeline_stages) == 0 &&
       length(output.lakehouse_ids) == 1 &&
       length(output.notebook_ids) == 1 &&
-      output.deployment_pipeline_creation_test["processing"].id == run.legacy_pipeline_state.creation_test_id &&
-      fabric_deployment_pipeline_role_assignment.creation_test_admin["User:d8bd2c0a-6023-4000-a0e9-7a1914bafc49"].id == run.legacy_pipeline_state.creation_test_admin_id &&
-      alltrue([for grant in values(fabric_deployment_pipeline_role_assignment.creation_test_admin) : grant.deployment_pipeline_id == run.legacy_pipeline_state.creation_test_id]) &&
       length(output.azdo_pipeline_ids) == 3 &&
       length(output.azdo_variable_group_ids) == 2
     )
-    error_message = "Retirement must preserve old pipelines, the existing diagnostic pipeline and its first Admin grant while adding the second user."
+    error_message = "Pipeline retirement must leave the remaining Fabric and Azure DevOps resources enabled."
   }
 }
 
@@ -199,29 +224,21 @@ run "legacy_sdg_branch_state" {
 run "legacy_sdg_to_platform_plan" {
   state_key = "platform-dev"
   command   = plan
-  override_resource {
-    target = module.azdo["project"].azuredevops_git_repository_branch.project["develop"]
-    values = { id = "33333333-3333-4333-8333-333333333333:develop" }
-  }
   assert {
     condition = (
       data.azuredevops_git_repository.branch_repository["project"].id == "33333333-3333-4333-8333-333333333333" &&
-      local.azdo_existing_branches == toset(["develop"]) &&
-      module.azdo["project"].managed_branch_names == toset(["feature/fet-1", "develop"])
+      length(local.azdo_existing_branches) == 0 &&
+      module.azdo["project"].managed_branch_names == toset(["feature/fet-1"])
     )
-    error_message = "The migration must plan successfully from protected SDG branches to distinct Platform branches without replacing the SDG addresses."
+    error_message = "The migration must leave develop unmanaged and plan a distinct Platform feature branch without replacing the old SDG addresses."
   }
 }
 
-run "platform_dev_bootstrap" {
+run "platform_fet_bootstrap" {
   state_key = "platform-dev"
   command   = apply
-  override_resource {
-    target = module.azdo["project"].azuredevops_git_repository_branch.project["develop"]
-    values = { id = "33333333-3333-4333-8333-333333333333:develop" }
-  }
   override_data {
-    target = module.workspace["GLB DEV PLATFORM AUTOMATION"].data.fabric_workspace.this
+    target = module.workspace["GLB FET PLATFORM AUTOMATION"].data.fabric_workspace.this
     values = {
       id          = "88888888-8888-4888-8888-888888888888"
       capacity_id = "77777777-7777-4777-8777-777777777777"
@@ -229,31 +246,20 @@ run "platform_dev_bootstrap" {
   }
   assert {
     condition = (
-      keys(output.deployment_pipeline_creation_test) == ["processing"] &&
-      output.deployment_pipeline_creation_test["processing"].name == "pl_platform_processing_empty_test" &&
-      [for stage in output.deployment_pipeline_creation_test["processing"].stages : stage.display_name] == ["DEV", "QUA"] &&
-      alltrue([for stage in output.deployment_pipeline_creation_test["processing"].stages : stage.workspace_id == null && !stage.is_public]) &&
       length(module.managed_deployment_pipeline) == 0 &&
-      toset(keys(fabric_deployment_pipeline_role_assignment.creation_test_admin)) == toset([
-        "User:d8bd2c0a-6023-4000-a0e9-7a1914bafc49",
-        "User:16c3c641-ec5e-4723-9110-0cac26be3419",
-      ]) &&
-      alltrue([
-        for grant in values(fabric_deployment_pipeline_role_assignment.creation_test_admin) :
-        grant.deployment_pipeline_id == output.deployment_pipeline_creation_test["processing"].id &&
-        grant.principal.type == "User" && grant.role == "Admin"
-      ])
+      length(output.deployment_pipeline_ids) == 0
     )
-    error_message = "The isolated test must keep two empty stages and grant both confirmed users pipeline Admin, with production pipelines disabled."
+    error_message = "Platform FET must not manage deployment pipelines."
   }
   assert {
     condition = (
-      var.config_path == "./configs/platform-automation-processing/dev.yaml" &&
+      var.config_path == "./configs/platform-automation-processing/fet.yaml" &&
       var.environment == "" &&
       !fileexists("./config.yaml") &&
-      local.config == yamldecode(file("./configs/platform-automation-processing/dev.yaml"))
+      local.environment == "FET" &&
+      local.config == yamldecode(file("./configs/platform-automation-processing/fet.yaml"))
     )
-    error_message = "Without env0 input variables, the default deployment must load only Platform DEV from configs/."
+    error_message = "Without env0 input variables, the default deployment must use the Platform FET entry point."
   }
   assert {
     condition = (
@@ -263,23 +269,36 @@ run "platform_dev_bootstrap" {
       length(output.data_pipeline_ids) == 0 &&
       length(output.deployment_pipeline_ids) == 0 &&
       length(output.deployment_pipeline_stages) == 0 &&
-      local.artifacts_by_name["lh_platform_processing"].workspace == "GLB DEV PLATFORM AUTOMATION" &&
-      local.artifacts_by_name["nb_platform_processing_ingest"].workspace == "GLB DEV PLATFORM AUTOMATION PROCESSING" &&
+      local.artifacts_by_name["lh_platform_processing"].workspace == "GLB FET PLATFORM AUTOMATION" &&
+      local.artifacts_by_name["nb_platform_processing_ingest"].workspace == "GLB FET PLATFORM AUTOMATION PROCESSING" &&
       length(azuredevops_git_repository_file.notebook) == 0
     )
-    error_message = "DEV must deploy local artifacts without Fabric deployment pipelines or publishing DEV IDs to FET Git."
+    error_message = "FET must deploy local artifacts without Fabric deployment pipelines or publishing notebook IDs to Git."
+  }
+  assert {
+    condition = (
+      keys(output.platform_additional_fabric_ids) == ["DEV", "INT", "PRD", "QUA"] &&
+      alltrue([
+        for items in values(output.platform_additional_fabric_ids) :
+        keys(items.lakehouse_ids) == ["lh_platform_processing"] &&
+        keys(items.environment_ids) == ["envrt_platform_processing_spark"] &&
+        keys(items.notebook_ids) == ["nb_platform_processing_ingest"] &&
+        length(items.data_pipeline_ids) == 0
+      ])
+    )
+    error_message = "The FET entry point must additionally provision the Lakehouse, Spark Environment and notebook in DEV, INT, QUA and PRD."
   }
   assert {
     condition = (
       output.azdo_managed_by_this_state &&
       local.azdo.repository.name == "fabric-glb-platform-automation-processing" &&
-      local.azdo_existing_branches == toset(["develop"]) &&
-      module.azdo["project"].managed_branch_names == toset(["feature/fet-1", "develop"]) &&
+      length(local.azdo_existing_branches) == 0 &&
+      module.azdo["project"].managed_branch_names == toset(["feature/fet-1"]) &&
       !module.azdo["project"].branch_policies_managed &&
       length(output.azdo_pipeline_ids) == 3 &&
       alltrue([for status in values(module.azdo["project"].pipeline_queue_status) : status == "paused"])
     )
-    error_message = "DEV must import existing develop, create feature/fet-1 and three paused pipelines, and preserve existing develop policies and main."
+    error_message = "FET must leave develop unmanaged, create feature/fet-1 and three paused pipelines, and preserve existing develop policies and main."
   }
   assert {
     condition = (
@@ -287,16 +306,17 @@ run "platform_dev_bootstrap" {
       !contains(module.azdo["project"].scaffold_paths, "README.md") &&
       alltrue([for path in module.azdo["project"].scaffold_paths : !startswith(path, "code/")]) &&
       !contains(keys(local.fabric_variables), "LakehousePipelineName") &&
-      !contains(keys(local.fabric_variables), "devDataPipelineId") &&
-      !contains(keys(local.fabric_variables), "devDeploymentPipelineId") &&
-      !contains(keys(local.fabric_variables), "devDeploymentPipelineName") &&
+      !contains(keys(local.fabric_variables), "fetDataPipelineId") &&
+      !contains(keys(local.fabric_variables), "fetDeploymentPipelineId") &&
+      !contains(keys(local.fabric_variables), "fetDeploymentPipelineName") &&
       !contains(keys(local.fabric_variables), "pipelineName") &&
       alltrue([for key in keys(local.fabric_variables) : !strcontains(lower(key), "deploymentpipeline") && !strcontains(key, "deployment_pipeline")]) &&
       !contains(keys(local.fabric_variables), "deployment_pipeline_pl_platform_processing_id") &&
       !contains(keys(local.fabric_variables), "deployment_pipeline_pl_platform_lakehouse_id") &&
-      local.fabric_variables.devLakehouseWorkspaceId == "88888888-8888-4888-8888-888888888888" &&
-      local.fabric_variables.devEnvironmentWorkspaceId == "11111111-1111-4111-8111-111111111111" &&
-      local.fabric_variables.devLakehouseWorkspaceName == "GLB DEV PLATFORM AUTOMATION" &&
+      local.fabric_variables.fetLakehouseWorkspaceId == "88888888-8888-4888-8888-888888888888" &&
+      local.fabric_variables.fetEnvironmentWorkspaceId == "11111111-1111-4111-8111-111111111111" &&
+      local.fabric_variables.fetLakehouseWorkspaceName == "GLB FET PLATFORM AUTOMATION" &&
+      !contains(keys(local.fabric_variables), "devLakehouseId") &&
       local.azdo.management.shared_variable_group_authorizations == false &&
       local.azdo.management.template_repository_authorizations == false &&
       local.azdo.management.environment_authorizations == false
@@ -310,7 +330,7 @@ run "platform_dev_bootstrap" {
       toset(keys(module.active_deployment_pipeline)) == toset(["pl_platform_lakehouse_v2", "pl_platform_processing_v2"]) &&
       length(module.managed_deployment_pipeline) == 0
     )
-    error_message = "Platform must declare only the isolated test, while retaining v2 state-retirement addresses independently of YAML artifacts."
+    error_message = "Platform must not declare deployment pipelines, while retaining v2 state-retirement addresses independently of YAML artifacts."
   }
   assert {
     condition = alltrue(flatten([
@@ -324,42 +344,32 @@ run "platform_dev_bootstrap" {
   }
 }
 
-run "fabric_dev_workspace_probe_plan" {
-  state_key = "platform-dev"
-  command   = plan
-  variables {
-    environment                = "DEV"
-    fabric_dev_workspace_probe = true
-  }
-  assert {
-    condition = (
-      terraform_data.fabric_dev_workspace_probe[0].input.pipeline_id == run.platform_dev_bootstrap.deployment_pipeline_creation_test["processing"].id &&
-      terraform_data.fabric_dev_workspace_probe[0].input.workspace_id == run.platform_dev_bootstrap.workspace_ids["GLB DEV PLATFORM AUTOMATION PROCESSING"]
-    )
-    error_message = "The opt-in probe must target the existing diagnostic pipeline and the DEV Processing workspace."
-  }
-}
-
-run "fabric_dev_workspace_probe_rejects_non_dev" {
-  command = plan
-  variables {
-    config_path                = "./configs/platform-automation-processing/qua.yaml"
-    environment                = "QUA"
-    fabric_dev_workspace_probe = true
-  }
-  expect_failures = [var.fabric_dev_workspace_probe]
-}
-
-run "platform_fet" {
-  state_key = "platform-fet"
+run "platform_optional_data_pipelines" {
+  state_key = "platform-data-pipelines"
   command   = apply
   variables {
-    config_path = "./configs/platform-automation-processing/fet.yaml"
-    environment = "FET"
+    config_path = "./tests/fixtures/platform-data-pipelines/dev.yaml"
   }
   assert {
     condition = (
-      keys(output.workspace_ids) == ["GLB FET PLATFORM AUTOMATION", "GLB FET PLATFORM AUTOMATION PROCESSING"] &&
+      keys(output.data_pipeline_ids) == ["dp_processing"] &&
+      keys(output.platform_additional_fabric_ids["FET"].data_pipeline_ids) == ["dp_lakehouse", "dp_processing"] &&
+      length(output.deployment_pipeline_ids) == 0
+    )
+    error_message = "Optional Data Pipelines in both FET workspaces must be provisioned independently of the DEV pipeline with the same name."
+  }
+}
+
+run "platform_dev" {
+  state_key = "platform-dev-standalone"
+  command   = apply
+  variables {
+    config_path = "./configs/platform-automation-processing/dev.yaml"
+    environment = "DEV"
+  }
+  assert {
+    condition = (
+      keys(output.workspace_ids) == ["GLB DEV PLATFORM AUTOMATION", "GLB DEV PLATFORM AUTOMATION PROCESSING"] &&
       !output.azdo_managed_by_this_state &&
       length(output.azdo_pipeline_ids) == 0 &&
       length(output.azdo_variable_group_ids) == 0 &&
@@ -368,12 +378,11 @@ run "platform_fet" {
       keys(output.notebook_ids) == ["nb_platform_processing_ingest"] &&
       length(output.data_pipeline_ids) == 0 &&
       length(output.deployment_pipeline_ids) == 0 &&
-      length(output.deployment_pipeline_creation_test) == 0 &&
-      length(fabric_deployment_pipeline_role_assignment.creation_test_admin) == 0 &&
-      local.artifacts_by_name["lh_platform_processing"].workspace == "GLB FET PLATFORM AUTOMATION" &&
-      local.artifacts_by_name["nb_platform_processing_ingest"].workspace == "GLB FET PLATFORM AUTOMATION PROCESSING"
+      length(output.platform_additional_fabric_ids) == 0 &&
+      local.artifacts_by_name["lh_platform_processing"].workspace == "GLB DEV PLATFORM AUTOMATION" &&
+      local.artifacts_by_name["nb_platform_processing_ingest"].workspace == "GLB DEV PLATFORM AUTOMATION PROCESSING"
     )
-    error_message = "FET must provision its own Fabric artifacts without writing AZDO resources or notebook Git files."
+    error_message = "DEV must define its Fabric artifacts without managing AZDO resources or notebook Git files."
   }
 }
 
@@ -462,26 +471,28 @@ run "platform_reject_wrong_environment" {
   expect_failures = [terraform_data.contract]
 }
 
-run "platform_dev_repeat_plan" {
+run "platform_fet_repeat_plan" {
   state_key = "platform-dev"
   command   = plan
-  override_resource {
-    target = module.azdo["project"].azuredevops_git_repository_branch.project["develop"]
-    values = { id = "33333333-3333-4333-8333-333333333333:develop" }
-  }
   override_data {
-    target = module.workspace["GLB DEV PLATFORM AUTOMATION"].data.fabric_workspace.this
+    target = module.workspace["GLB FET PLATFORM AUTOMATION"].data.fabric_workspace.this
     values = {
       id          = "88888888-8888-4888-8888-888888888888"
       capacity_id = "77777777-7777-4777-8777-777777777777"
     }
   }
   variables {
-    config_path = "./configs/platform-automation-processing/dev.yaml"
-    environment = "DEV"
+    config_path = "./configs/platform-automation-processing/fet.yaml"
+    environment = "FET"
   }
   assert {
-    condition     = length(output.azdo_pipeline_ids) == 3 && length(output.azdo_variable_group_ids) == 2
-    error_message = "A repeated DEV plan must retain the new project's pipeline and group identities."
+    condition = (
+      length(output.azdo_pipeline_ids) == 3 && length(output.azdo_variable_group_ids) == 2 &&
+      output.lakehouse_ids == run.platform_fet_bootstrap.lakehouse_ids &&
+      output.environment_ids == run.platform_fet_bootstrap.environment_ids &&
+      output.notebook_ids == run.platform_fet_bootstrap.notebook_ids &&
+      output.platform_additional_fabric_ids == run.platform_fet_bootstrap.platform_additional_fabric_ids
+    )
+    error_message = "A repeated Platform plan must preserve Fabric artifact IDs across all five environments and retain FET Azure DevOps resources."
   }
 }

@@ -34,6 +34,20 @@ output "notebook_ids" {
   value = { for name, m in module.notebook : name => m.id }
 }
 
+output "platform_additional_fabric_ids" {
+  description = "Fabric IDs for the additional Platform environments, grouped by environment."
+  value = {
+    for env in keys(local.platform_additional_configs) : env => {
+      lakehouse_ids   = { for key, m in module.platform_additional_lakehouse : split("/", key)[1] => m.id if startswith(key, "${env}/") }
+      environment_ids = { for key, m in module.platform_additional_environment : split("/", key)[1] => m.id if startswith(key, "${env}/") }
+      notebook_ids    = { for key, m in module.platform_additional_notebook : split("/", key)[1] => m.id if startswith(key, "${env}/") }
+      data_pipeline_ids = {
+        for key, m in module.platform_additional_data_pipeline : split("/", key)[1] => m.id if startswith(key, "${env}/")
+      }
+    }
+  }
+}
+
 output "warehouse_ids" {
   value = { for name, m in module.warehouse : name => m.id }
 }
@@ -48,17 +62,6 @@ output "deployment_pipeline_ids" {
 
 output "deployment_pipeline_stages" {
   value = { for name, m in module.managed_deployment_pipeline : name => m.stages }
-}
-
-output "deployment_pipeline_creation_test" {
-  description = "Isolated creation test only; not included in production pipeline variables or stage assignments."
-  value = {
-    for key, pipeline in fabric_deployment_pipeline.creation_test : key => {
-      id     = pipeline.id
-      name   = pipeline.display_name
-      stages = pipeline.stages
-    }
-  }
 }
 
 output "fabric_variable_group_variables" {

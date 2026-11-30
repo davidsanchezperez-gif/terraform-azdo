@@ -38,7 +38,7 @@ access is needed. The AZDO baseline repository itself is unchanged.
 | Step | Owner | Implementation / dependency |
 |---|---|---|
 | 1. Workspace, AZDO repository and Git integration | DSI | Existing workspace/repository lookups only; DSI must initialize the repository's default branch |
-| 2. First commit: configs, devops and fabric folders; optional notebook source copies | AZDO provider | `module.azdo`: dedicated scaffold branch and `.tftpl` rendering; source copying to `code/notebooks/` defaults to enabled but is disabled for Platform DEV |
+| 2. First commit: configs, devops and fabric folders; optional notebook source copies | AZDO provider | `module.azdo`: dedicated scaffold branch and `.tftpl` rendering; source copying to `code/notebooks/` defaults to enabled but is disabled for Platform FET |
 | 3. Pipelines, branch policies and authorizations | AZDO provider | After scaffolding: build/PR/release definitions, required build validation, reviewers, comment resolution, squash merge, shared approval environment and template repository authorization |
 | 4. Lakehouses, data pipelines and Spark environments | Fabric provider | After AZDO bootstrap; lakehouses/warehouses precede environments and data pipelines |
 | 5. Notebook creation and provisioning | Both providers | Fabric notebooks consume environment IDs; matching Git definitions under `fabric/*.Notebook/` contain resolved IDs |
@@ -52,35 +52,35 @@ workspace -> lakehouse/warehouse -> environment -> data_pipeline -> notebook
 -> deployment_pipeline. Unknown names, same-phase/forward edges and cycles
 are rejected. Artifact names must be globally unique in a config.
 
-The root preserves the existing Fabric module addresses and the empty
-`environment` -> `DEV` default. A config without `azure_devops` remains
+The empty `environment` selects the configured AZDO management environment,
+or DEV when absent. A config without `azure_devops` remains
 Fabric-only. The schema deliberately rejects artifact types without an
 implementation instead of accepting and silently ignoring them.
 
 ### Single owner for shared AZDO resources
 
-`azure_devops.management_environment: DEV` means **only the DEV state**
-manages project-level AZDO resources. QUA/PRD states do not create copies.
+`azure_devops.management_environment` identifies the sole state that manages
+project-level AZDO resources: FET for Platform and DEV for SDG.
 Use one env0 environment/state for each deployment scope; never switch an
 existing DEV state to QUA/PRD or change `management_environment` to transfer
 ownership, since Terraform would plan to destroy the old state's resources.
 
-The default configuration targets existing **DEV** workspaces. To deploy
-another environment, provide a reviewed `config_path` with the correct
+The default configuration targets Platform **FET** and loads the other
+Platform environments into the same state. For another project, provide a reviewed `config_path` with the correct
 DSI-provisioned workspaces and artifact/stage definitions, and set the matching
 `environment` input in its isolated env0 deployment. Environment selector
 files are not used; deployment configuration lives under `configs/`.
 
-### Platform Automation Processing: five isolated deployments
+### Platform Automation Processing: five environments in one deployment
 
 The new repository
 `fabric-glb-platform-automation-processing` uses reviewed configs under
 `configs/platform-automation-processing/`. The existing SDG configuration
 is now `configs/data-points-model/dev.yaml`; its contents and state are
-preserved. Create **five new env0 environments with
-five independent states**, using the same Terraform source:
+preserved. Use the new, empty Platform FET env0 state.
+`fet.yaml` loads the four additional Fabric configurations in code:
 
-| env0 `environment` | env0 `config_path` | Existing workspace |
+| Target environment | Configuration file | Existing workspace |
 | --- | --- | --- |
 | `DEV` | `./configs/platform-automation-processing/dev.yaml` | `GLB DEV PLATFORM AUTOMATION PROCESSING` |
 | `FET` | `./configs/platform-automation-processing/fet.yaml` | `GLB FET PLATFORM AUTOMATION PROCESSING` |
@@ -88,18 +88,19 @@ five independent states**, using the same Terraform source:
 | `QUA` | `./configs/platform-automation-processing/qua.yaml` | `GLB QUA PLATFORM AUTOMATION PROCESSING` |
 | `PRD` | `./configs/platform-automation-processing/prd.yaml` | `GLB PRD PLATFORM AUTOMATION PROCESSING` |
 
-Set both Terraform variables explicitly. Each config declares only its target
-environment so a mismatched environment fails the contract check. Do not
-change `config_path` on the existing SDG deployment or switch environments
-within one state. Paths to notebook sources and scaffold directories are
-relative to the Terraform root, not to the YAML file.
+Set `environment=FET` and `config_path=./configs/platform-automation-processing/fet.yaml`
+if env0 already supplies different values. Do not run the additional configurations
+as separate deployments alongside FET or switch the SDG deployment to
+Platform. If another state already manages any target items, reconcile its
+ownership before applying. Source and scaffold paths are relative to the
+Terraform root.
 
 Each scope provisions one lakehouse in `GLB <ENV> PLATFORM AUTOMATION`,
 and one notebook plus its Spark environment in
 `GLB <ENV> PLATFORM AUTOMATION PROCESSING`. Both workspaces are DSI-created
 lookups; no Fabric data pipelines are created.
-DEV additionally looks up all ten workspaces to assign the shared pipeline
-stages, but does not manage the other states' lakehouses or notebooks.
+The deployment uses the existing lookups for all ten workspaces and does not
+assign them to Fabric deployment pipelines.
 No `_2` fallback copies are declared in the new project. Existing SDG
 resources and its original configuration remain unchanged.
 The existing sample notebook source is reused as a Spark/library smoke test,
@@ -107,27 +108,29 @@ not a newly implemented Processing ingestion workload. No Fabric data pipelines
 or primary data-pipeline variable aliases are declared for these workspaces.
 Wheels/library provisioning remains deferred.
 
-Only `dev.yaml` declares AZDO management. It references the supplied repository
+Only `fet.yaml` declares AZDO management. It references the supplied repository
 in the existing Fabric Workspaces project, creates `feature/fet-1` from
-existing `main`, imports existing `develop`, uploads the scaffold, preserves
+existing `main`, leaves `develop` unmanaged, uploads the scaffold, preserves
 existing develop policies, and creates
 three **paused** pipelines and the
 generated `fabric-glb-platform-automation-processing-deployment` variable group.
-Only `develop` is imported; DSI retains ownership of `main`. README is excluded to
+DSI retains ownership of `main` and `develop`. README is excluded to
 preserve any initialized content. Use serial Git operations (`-parallelism=1`)
 for the first env0 apply and check any pre-existing files/resources before apply.
 
 The group references only `fabric-common-deployment` plus the new generated
 group: no SDG-specific test group or `_2` values are copied. Group values are
-published last and contain DEV artifacts, the ten workspace lookups and both
+published last and contain FET artifacts, the ten workspace lookups and both
 shared deployment pipelines/stages only when enabled. With Fabric deployment
 pipelines disabled, their variables are omitted. The four Fabric-only configs
 do not write repositories, Git files, policies, pipelines or variable groups;
-their resource outputs remain available in their own states.
-Aggregating FET/INT/QUA/PRD artifact IDs into the DEV group is **not implemented**.
-Per-resource environment-prefixed inventory keys use the owner state's `dev`
+their IDs are exposed by `platform_additional_fabric_ids`.
+Aggregating DEV/INT/QUA/PRD artifact IDs into the FET group is **not implemented**.
+Per-resource environment-prefixed inventory keys use the owner state's `fet`
 prefix; workspace names and pipeline stage mappings, not that prefix, identify
-the other environments. No other-state artifact IDs are fabricated.
+the other environments. Non-FET artifact IDs are not exported to the group.
+Check shared template requirements before enabling pipelines; switching an
+existing DEV state to FET would change resource addresses and group variables.
 
 The existing project, agent pool, Sonar connection, template repository and
 approval Environment are reused. DSI owns **all shared-resource pipeline
@@ -137,11 +140,11 @@ DSI must validate shared group inputs, project-specific Sonar settings, the
 DEV Key Vault URL and runtime permissions before enabling any pipeline.
 Workspace provisioning and Git integration remain DSI-owned, not created here.
 
-Platform DEV has `deployment_pipelines_enabled: false`. The obsolete v2
+Platform FET has `deployment_pipelines_enabled: false`. The obsolete v2
 artifact definitions and production pipeline binding have been removed from
 YAML. Fixed Terraform retirement addresses preserve any existing v2 pipelines
 and their role assignments without relying on those definitions.
-FET/INT/QUA/PRD configs declare no deployment pipelines.
+DEV/INT/QUA/PRD configs declare no deployment pipelines.
 Both the old unsuffixed and v2 pipelines and their role assignments are released from state
 without destruction through the retirement module. They remain in Fabric,
 unmanaged. Enabled pipelines use `module.managed_deployment_pipeline` and
@@ -154,19 +157,11 @@ the target workspaces are available and the caller has the required Admin
 roles before apply. New names do not resolve missing permissions or API errors.
 See the root README for migration and plan-review requirements.
 
-As a controlled exception, Platform DEV now declares an isolated
-`deployment_pipeline_creation_test`: a new `pl_platform_processing_empty_test` with
-two private stages, DEV and QUA, without workspaces. Initial creation
-succeeded without additional roles; the optional `admins` list now contains
-two confirmed Users, each receiving Admin through an identity-keyed role
-assignment. The original singleton assignment is migrated without recreation;
-the pipeline and workspace permissions remain unchanged. Production artifacts
-also support `admins`; legacy `principal` configurations remain compatible.
-It does not enable the v2 pipelines, deploy content or activate
-AZDO pipelines. Its ID is exposed in a separate test output, not the
-production variable group. Existing pipelines are retained. The test uses a
-distinct name because Fabric rejected the already-used `pl_platform_processing`
-name. See the root README for the test plan and cleanup rules.
+The diagnostic pipeline and Bash probe are retired. Existing diagnostic
+pipeline and Admin assignments are released from state without deletion;
+any workspace associations remain unchanged. Remove the obsolete
+`fabric_dev_workspace_probe` env0 variable. Review the root README for the
+state-retirement plan. AZDO pipelines remain paused.
 
 All ten workspaces use the same AZDO repository. `git_integration` on workspace
 artifacts is metadata only and is exposed by `workspace_git_mapping`:
@@ -218,8 +213,8 @@ The agreed rollout is recreation, not state migration:
    `repository.existing_branches` for declarative import; other managed
    branches are created from the configured default branch.
 5. In env0, initialize the updated providers, select the reviewed YAML using
-   `config_path`, set the matching `environment` input, and review a plan with
-   `-parallelism=1`. Apply only through
+   `config_path`, set the matching `environment` input, and set the environment
+   variable `TF_CLI_ARGS_apply=-parallelism=1` for the first apply. Apply only through
    the DSI-governed env0 approval path. Serial Git writes avoid competing
    commits to the same branch during bootstrap.
 
@@ -251,8 +246,8 @@ three pipelines paused:
 | `scaffold_files` | `true` | Upload scaffold files, notebook source copies and CODEOWNERS, respecting exclusions |
 | `notebook_files` | `true` | Upload generated Fabric notebook Git definitions after provisioning |
 | `pipelines` | `true` | Manage pipeline definitions; false resolves existing definitions by name |
-| `branch_policies` | `false` | Manage configured policies, but never on a branch in `existing_branches` |
-| `branch_permissions` | `false` | Manage the configured contributor branch ACL, also respecting `existing_branches` |
+| `branch_policies` | `false` | Manage configured policies, but never on a branch in `existing_branches` or `unmanaged_branches` |
+| `branch_permissions` | `false` | Manage the configured contributor branch ACL, respecting both branch lists |
 | `variable_groups` | `true` | Manage declared groups and the generated Fabric group; false looks them up by name |
 | `variable_group_authorizations` | `true` | Manage access to declared/generated groups, independently of group creation |
 | `shared_variable_group_authorizations` | `false` | Explicit opt-in to authorize referenced shared groups |
@@ -319,10 +314,12 @@ authentication env0 already supplies.
 
 Before the first adoption, list pre-existing managed branches in
 `azure_devops.repository.existing_branches`. The checked-in list contains
-`feature/fet-1` and `develop`, as confirmed for this repository. Root-level
+`feature/fet-1` and `develop` in the SDG configuration. Root-level
 `import` blocks adopt them using `<repository-id>:<short-branch-name>`.
-All configured scaffold/policy/pipeline-source branches except the
-DSI-owned default branch are always declared as resources. Unlisted
+Platform instead lists `develop` in `unmanaged_branches`, which does not
+import, create or manage it. The unmanaged list must not overlap the import
+list or contain the scaffold branch. Configured scaffold/policy/pipeline-source
+branches except the default and unmanaged branches are declared as resources. Unlisted
 branches not already in state are created from `default_branch`.
 Imports are idempotent once the target resource is in state.
 
@@ -346,12 +343,13 @@ Compatibility `removed` blocks forget the old scaffold/policy resource
 addresses without deleting refs. Removing the obsolete
 `terraform_data.branches` marker has no remote effect or destroy command.
 
-Review the first env0 plan: the two existing branches should be imported,
-not recreated, and no Git branches should be destroyed. The provider and
+Review the first env0 plan: SDG's two existing managed branches should be
+imported, while Platform must neither import nor change `develop`. No Git
+branches should be destroyed. The provider and
 lock file have been updated together so ordinary `terraform init` can
 install the required version without a separate `-upgrade` setting.
-Terraform **1.12.2+** matches the existing env0 runtime and supports the
-isolated test-state syntax checked during configuration loading.
+Terraform **1.12.2+** is required; confirm the env0 runtime is configured
+accordingly before deploying.
 
 ### Preserve existing repository content and policies
 
@@ -363,7 +361,8 @@ retain `overwrite_on_create = false`; collisions still fail explicitly.
 Do not exclude files already managed in state without reviewing the plan:
 removing a managed file from the resource set normally plans its deletion.
 
-When `branch_policy.branch` is listed in `repository.existing_branches`,
+When `branch_policy.branch` is listed in `repository.existing_branches` or
+`repository.unmanaged_branches`,
 this module does not create, import or update any branch policies or
 branch ACLs for that branch. Existing protections remain owned by their
 current administrator. In the checked-in config, this applies to `develop`.
@@ -543,13 +542,13 @@ dda-iac-terraform-fabric/
 ## How it works
 
 Each deployment is described by one YAML under `configs/`, selected by
-`config_path` (default: `./configs/platform-automation-processing/dev.yaml`; schema in
+`config_path` (default: `./configs/platform-automation-processing/fet.yaml`; schema in
 `config.schema.json`, contract described in section 8 of the proposal):
 project identification, layer (`layer`), target environments, owners, the
 list of artifacts (type + name + which workspace they belong to), and
 environment-specific parameters.
 
-With no env0 input variables, the default is Platform Processing DEV.
+With no env0 input variables, the default is Platform Processing FET.
 Existing SDG deployments must explicitly select
 `./configs/data-points-model/dev.yaml` before using this revision. Do not apply
 the new default to an SDG state. Inspect any partial SDG creation in a new

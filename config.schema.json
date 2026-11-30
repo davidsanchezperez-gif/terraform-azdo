@@ -35,31 +35,11 @@
       "default": true,
       "description": "Provision Fabric deployment pipelines. Platform disables this during migration of legacy/active pipeline state addresses. Not a pause/resume switch: changing ownership requires a reviewed state migration. Azure DevOps pipelines are unaffected."
     },
-    "deployment_pipeline_creation_test": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["name", "description", "stages"],
-      "description": "Isolated pipeline test, independent of production pipeline enablement. No workspace assignments; each optional admins list entry receives pipeline Admin through a separate resource.",
-      "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "description": { "type": "string" },
-        "admins": { "$ref": "#/definitions/adminList" },
-        "stages": {
-          "type": "array",
-          "minItems": 2,
-          "maxItems": 2,
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["display_name", "description", "is_public"],
-            "properties": {
-              "display_name": { "type": "string", "minLength": 1 },
-              "description": { "type": "string" },
-              "is_public": { "type": "boolean" }
-            }
-          }
-        }
-      }
+    "additional_fabric_environments": {
+      "description": "Platform Processing FET or legacy DEV entry point: load Fabric items for additional environments into the same state.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["FET", "INT", "DEV", "QUA", "PRD"] }
     },
     "azure_devops": { "$ref": "#/definitions/azureDevOps" },
     "artifacts": {
@@ -248,7 +228,7 @@
             "deployment_pipeline": {
               "type": "string",
               "minLength": 1,
-              "description": "Optional production deployment pipeline artifact used for template aliases. Omit when no production pipeline is declared; isolated creation tests are not bindings."
+              "description": "Optional production deployment pipeline artifact used for template aliases. Omit when no production pipeline is declared."
             },
             "data_pipeline": { "type": "string", "minLength": 1 }
           }
@@ -265,6 +245,12 @@
               "uniqueItems": true,
               "items": { "$ref": "#/definitions/branch" },
               "description": "Managed branches to import on adoption. Excludes the DSI-owned default branch."
+            },
+            "unmanaged_branches": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "#/definitions/branch" },
+              "description": "Externally owned branches that must not be imported, created, modified, deleted, or used as the scaffold branch."
             },
             "scaffold": {
               "type": "object",

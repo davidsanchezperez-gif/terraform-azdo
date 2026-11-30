@@ -1,4 +1,4 @@
-# Use a NEW FET env0 state with environment=FET; no AZDO resources are managed.
+# Use a NEW FET env0 state with environment=FET. Never reuse the SDG state.
 schema_version: "1.1.0"
 project:
   name: platform-automation-processing
@@ -6,7 +6,78 @@ project:
   technical_owner: david.sanchezperez@novobanco.pt
   business_owner: null
 environments: [FET]
+deployment_pipelines_enabled: false
+additional_fabric_environments: [DEV, INT, QUA, PRD]
+azure_devops:
+  management_environment: FET
+  management:
+    branches: true
+    scaffold_files: true
+    # Keep notebooks in Fabric without copying sources into code/notebooks/.
+    notebook_sources: false
+    # Do not publish resolved notebook IDs to Git.
+    notebook_files: false
+    pipelines: true
+    branch_policies: true
+    branch_permissions: false
+    variable_groups: true
+    variable_group_authorizations: true
+    shared_variable_group_authorizations: false
+    template_repository_authorizations: false
+    environment_authorizations: false
+    additional_authorizations: false
+  project_id: "9e815e73-ed22-44ba-8cc5-581b598f83ba"
+  repository:
+    name: fabric-glb-platform-automation-processing
+    default_branch: main
+    unmanaged_branches: [develop]
+    scaffold:
+      branch: feature/fet-1
+      source_dir: implementation_repositories
+      exclude_paths: [README.md]
+  scaffold_parameters:
+    agent_pool: fabric-default-agent-pool
+    variable_groups:
+      - fabric-common-deployment
+      - fabric-glb-platform-automation-processing-deployment
+    approval_environment: fabric-approval-glb
+    build_pipeline_name: fabric-glb-platform-automation-processing-main-build
+    sonar_service_connection: DDA-sqbe
+    key_vault_url: "https://kv-bdso-data-enr-dev-01.vault.azure.net/"
+    template_project_name: Fabric Workspaces
+    template_repository_name: fabric-global-cicd
+    template_repository_ref: refs/heads/main
+  pipelines:
+    fabric-glb-platform-automation-processing-main-build:
+      yaml_path: devops/azdo-fabric-main-build.yml
+      queue_status: paused
+    fabric-glb-platform-automation-processing-pr-code-review:
+      yaml_path: devops/azdo-fabric-main-build-pr.yml
+      queue_status: paused
+    fabric-glb-platform-automation-processing-main-release:
+      yaml_path: devops/azdo-fabric-main-release.yml
+      authorize_approval: false
+      queue_status: paused
+  branch_policy:
+    branch: develop
+    min_reviewers: 2
+    require_comment_resolution: true
+    squash_merge_only: true
+    require_codeowners: true
+    codeowners_emails: [david.sanchezperez@novobanco.pt]
+    build_validation_pipeline: fabric-glb-platform-automation-processing-pr-code-review
+    required_reviewer_ids: []
+    contributors_group_descriptor: null
+  fabric_variable_group: fabric-glb-platform-automation-processing-deployment
+  fabric_bindings:
+    workspace: GLB FET PLATFORM AUTOMATION PROCESSING
+    lakehouse: lh_platform_processing
+    environment: envrt_platform_processing_spark
+  # No SDG test group. DSI owns all shared-resource authorizations.
+  variable_groups: {}
+  additional_authorizations: {}
 artifacts:
+  # DSI provisions the workspaces and Git integration; Terraform only looks them up.
   - type: workspace
     name: GLB FET PLATFORM AUTOMATION PROCESSING
     skip_capacity_state_validation: true
@@ -21,6 +92,63 @@ artifacts:
     git_integration:
       repository: fabric-glb-platform-automation-processing
       branch: feature/fet-1
+  # Read-only cross-environment workspace inventory.
+  - type: workspace
+    name: GLB DEV PLATFORM AUTOMATION
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: main
+  - type: workspace
+    name: GLB DEV PLATFORM AUTOMATION PROCESSING
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: main
+  - type: workspace
+    name: GLB INT PLATFORM AUTOMATION
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: develop
+  - type: workspace
+    name: GLB INT PLATFORM AUTOMATION PROCESSING
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: develop
+  - type: workspace
+    name: GLB QUA PLATFORM AUTOMATION
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: null
+  - type: workspace
+    name: GLB QUA PLATFORM AUTOMATION PROCESSING
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: null
+  - type: workspace
+    name: GLB PRD PLATFORM AUTOMATION
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: null
+  - type: workspace
+    name: GLB PRD PLATFORM AUTOMATION PROCESSING
+    skip_capacity_state_validation: true
+    role_assignments: []
+    git_integration:
+      repository: fabric-glb-platform-automation-processing
+      branch: null
   - type: lakehouse
     name: lh_platform_processing
     workspace: GLB FET PLATFORM AUTOMATION

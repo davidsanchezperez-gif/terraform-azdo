@@ -19,9 +19,10 @@ variable "config" {
       additional_authorizations          = optional(bool, true)
     }), {})
     repository = object({
-      name              = string
-      default_branch    = optional(string, "main")
-      existing_branches = optional(set(string), [])
+      name               = string
+      default_branch     = optional(string, "main")
+      existing_branches  = optional(set(string), [])
+      unmanaged_branches = optional(set(string), [])
       scaffold = object({
         branch           = string
         source_dir       = string
@@ -74,6 +75,16 @@ variable "config" {
       ], branch)
     ])
     error_message = "existing_branches must contain only managed scaffold/policy/pipeline branches, never the default branch."
+  }
+  validation {
+    condition = (
+      length(setintersection(
+        toset([for branch in var.config.repository.existing_branches : lower(branch)]),
+        toset([for branch in var.config.repository.unmanaged_branches : lower(branch)])
+      )) == 0 &&
+      !contains([for branch in var.config.repository.unmanaged_branches : lower(branch)], lower(var.config.repository.scaffold.branch))
+    )
+    error_message = "unmanaged_branches cannot overlap existing_branches or include the scaffold branch, which receives Git writes."
   }
   validation {
     condition     = contains(keys(var.config.pipelines), var.config.branch_policy.build_validation_pipeline)

@@ -1,12 +1,12 @@
 variable "config_path" {
   type        = string
   description = "Project/environment YAML under configs/, relative to the Terraform root (contract, section 8)."
-  default     = "./configs/platform-automation-processing/dev.yaml"
+  default     = "./configs/platform-automation-processing/fet.yaml"
 }
 
 variable "environment" {
   type        = string
-  description = "Target environment (FET/INT/LAB/DEV/QUA/PRD). Empty preserves the existing DEV default."
+  description = "Target environment (FET/INT/LAB/DEV/QUA/PRD). Empty selects the configured AZDO management environment, or DEV if absent."
   default     = ""
 
   validation {

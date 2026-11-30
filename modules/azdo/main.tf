@@ -39,6 +39,7 @@ locals {
     var.config.branch_policy.branch,
     local.pipelines_branch,
   ]), toset([var.config.repository.default_branch]))
+  unmanaged_branches = toset([for branch in var.config.repository.unmanaged_branches : lower(branch)])
   additional_authorizations = merge({}, [
     for name, authorization in var.config.additional_authorizations : {
       for pipeline in authorization.pipelines : "${name}/${pipeline}" => {
@@ -107,7 +108,7 @@ removed {
 }
 
 resource "azuredevops_git_repository_branch" "project" {
-  for_each = var.config.management.branches ? local.managed_branches : toset([])
+  for_each = var.config.management.branches ? toset([for branch in local.managed_branches : branch if !contains(local.unmanaged_branches, lower(branch))]) : toset([])
 
   repository_id = var.repository_id != null ? var.repository_id : data.azuredevops_git_repository.this.id
   name          = each.key

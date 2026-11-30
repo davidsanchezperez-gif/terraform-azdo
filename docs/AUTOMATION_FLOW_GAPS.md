@@ -4,7 +4,7 @@ Review date: **November 17, 2026**.
 
 Project: **Platform Automation Processing**.
 Baseline: the shared "Automation flow" diagram, steps 1 through 8, and the
-[Platform DEV configuration](../configs/platform-automation-processing/dev.yaml).
+[Platform FET configuration](../configs/platform-automation-processing/fet.yaml).
 
 This document tracks functional gaps in the flow. The review is based on
 code and configuration; it does not certify the current state of Azure DevOps,
@@ -21,7 +21,7 @@ Do not mark a gap as closed without recording supporting evidence.
 - Per-file scaffold commits are accepted. A single atomic initial commit is
   not required. Promotion uses reviewed PRs, not automatic Terraform merges;
   the procedure below does not authorize pipeline activation or cloud deployment.
-- Platform DEV no longer publishes notebook source copies into `code/`.
+- Platform FET no longer publishes notebook source copies into `code/`.
   The existing copy is retained in Azure DevOps and released from Terraform
   state without deletion. Notebook creation in Fabric remains enabled.
 - Step 6 will use **dq_framework** and **functional_testing_framework**.
@@ -31,11 +31,8 @@ Do not mark a gap as closed without recording supporting evidence.
   through CI/CD, initially **in DEV only**.
 - Step 7, Fabric deployment pipelines, remains **disabled by decision**.
   Do not re-enable it as part of the wheel implementation.
-- Controlled diagnostic exception: create a new `pl_platform_processing_empty_test`
-  with two private stages, DEV and QUA, without workspaces or deployments.
-  Initial creation succeeded according to the user. Two confirmed Users are
-  configured in an `admins` list, with separate pipeline Admin grants; production
-  pipelines remain disabled.
+- The diagnostic pipeline and Bash workspace probe are retired. Existing
+  pipeline and role assignments are retained in Fabric and released from state.
 - Platform declares no Data Pipelines by prior decision. Their absence is
   not an outstanding defect unless the scope is explicitly changed.
 
@@ -50,7 +47,7 @@ Do not mark a gap as closed without recording supporting evidence.
 | 5. Create and provision notebooks | Direct creation in Fabric remains enabled from IaC source files. Both source copying into `code/` and Git definition publication are disabled for Platform. Existing source copy retained unmanaged. | G06 |
 | 6. Build, publish and install wheels | Implementation pending; source locations and versions of both libraries require confirmation. | G07, G08, G09 |
 | 7. Create Fabric deployment pipelines | Production disabled; legacy and v2 pipelines retained without destruction. User confirmed isolated two-stage test creation; two Users now configured in an Admin list, pending apply. | D07 |
-| 8. Create variable groups | Generated group and pipeline authorization implemented for DEV; shared group reused. Other environments do not manage their own groups. | G05, G11 |
+| 8. Create variable groups | Generated group and pipeline authorization implemented for FET; shared group reused. Other environments do not manage their own groups. | G05, G11 |
 
 ## Gap register
 
@@ -69,7 +66,7 @@ Statuses: **Pending**, **Blocked**, **In progress**, **Closed**.
 | G08 | High | Pending | Implement reproducible builds and publish both wheels as a pipeline artifact, reusing applicable corporate template patterns without publishing to a feed. | Project team; depends on G07 | Build produces both wheels with expected names/versions and publishes them with traceability to source code and execution. Build errors or missing wheels fail the pipeline. |
 | G09 | High | Pending | Download the artifact from the selected execution, install the wheels in the existing DEV Spark Environment and publish changes. Define failure recovery and prevent concurrent installations. | Project team + DSI; depends on G05 and G08 | Exactly the wheels from that artifact are installed; publication completes successfully and errors/timeouts fail the pipeline. QUA/PRD remain unchanged and no Fabric deployment pipelines are used. |
 | G10 | High | Pending | Validate the actual DEV flow: remaining provisioning, build, artifact, installation, publication and test notebook execution. Also verify current notebook dependencies, including `great_expectations`; the Environment module does not guarantee its installation. | Project team + DSI; wheel validation depends on G09 | Successful real execution, expected imports/versions in a new Spark session, no unexpected destruction or hidden errors. Evidence and recovery procedure recorded. |
-| G11 | Medium | Pending | Agree on how FET/INT/QUA/PRD variables will be published/consumed if the flow expands. Only DEV currently manages AZDO; looking up ten workspaces does not generate complete groups for each environment. | Project team + DSI | Approved design without cross-environment ID mixing, or explicit exclusion while scope remains DEV only. |
+| G11 | Medium | Pending | Agree on how DEV/INT/QUA/PRD variables will be published/consumed. FET manages AZDO; looking up ten workspaces does not generate complete groups for each environment. | Project team + DSI | Approved design without cross-environment ID mixing, or explicit exclusion while the group remains FET only. |
 
 ## Step 2 - Accepted commit model and PR procedure
 
@@ -77,7 +74,7 @@ Statuses: **Pending**, **Blocked**, **In progress**, **Closed**.
 
 Terraform publishes scaffold files to `feature/fet-1` using separate commits.
 This is accepted behavior, not a gap requiring a single-commit implementation.
-Platform DEV disables notebook source copying via
+Platform FET disables notebook source copying via
 `azure_devops.management.notebook_sources: false`. The existing
 `code/notebooks/nb_platform_processing_ingest.py` file is retained remotely,
 but a state-retirement migration stops Terraform managing or recreating it.
@@ -137,8 +134,7 @@ The three existing AZDO pipelines remain paused until their policies,
 permissions, templates and scope are approved under G04/G05. Promotion is not
 permission to trigger a release, synchronize a Fabric workspace or apply
 Terraform. DSI owns Git integration; notebook update ownership remains G06.
-Production Fabric deployment pipelines remain disabled; the isolated
-creation-only test under D07 is a separate diagnostic exception.
+Fabric deployment pipelines remain disabled, including the former diagnostic test.
 
 ### Subsequent changes
 
@@ -152,7 +148,7 @@ change mechanism still requires the ownership decision in G06.
 
 ## D07 - Controlled exclusion: Fabric deployment pipelines
 
-- Current configuration: `deployment_pipelines_enabled: false` in Platform DEV.
+- Current configuration: `deployment_pipelines_enabled: false` in Platform FET.
 - Legacy and v2 pipelines must leave Terraform state **without being deleted
   from Fabric**; their variables are not exported to the generated group.
 - Operational verification pending: review the actual env0 plan/apply and
@@ -162,26 +158,14 @@ change mechanism still requires the ownership decision in G06.
 - Re-enabling Fabric deployment pipelines requires a separate decision and a
   reviewed adoption/import plan. Changing the flag alone is not a safe
   reactivation procedure.
-- A controlled exception is configured under `deployment_pipeline_creation_test`:
-  a new `pl_platform_processing_empty_test` with exactly two private stages (DEV, QUA),
-  no workspace assignments and no deployments. Initial creation succeeded
-  without additional roles; an optional YAML `admins` list now grants two
-  confirmed Users pipeline Admin through separate resources with stable
-  identity-based keys. The old singleton grant has a state-address migration
-  to preserve it without recreation.
-  It does not reuse an old pipeline ID or name. Fabric rejected the original
-  test name `pl_platform_processing` as already in use (`InvalidInput`).
-  Its output is separate from production pipeline bindings.
-- The diagnostic plan may create this one test pipeline while forgetting
-  legacy/v2 state without destruction on a fresh state. For the existing
-  successful test, the next plan should preserve its original Admin grant
-  and add the second user (or create both if neither has been applied),
-  without modifying or replacing the pipeline. User-reported creation success
-  does not close workspace-assignment failures.
+- The diagnostic pipeline and its Admin assignments are retired from state
+  using `destroy = false`. They remain in Fabric, with any existing workspace
+  associations unchanged. The Bash probe is removed; remove its old env0
+  variable if set. Review the next plan for no deletes or replacements.
 - Obsolete v2 artifact definitions and the production pipeline binding have
-  been removed from Platform DEV YAML. Fixed retirement addresses remain in
-  Terraform to preserve existing pipelines during upgrades. Only the isolated
-  creation test is configured; it is not duplicated as a production artifact.
+  been removed from Platform FET YAML. Fixed retirement addresses remain in
+  Terraform to preserve existing pipelines during upgrades. No diagnostic
+  pipeline is configured.
 
 ## Agreed wheel implementation sequence
 
@@ -209,13 +193,14 @@ containing secrets.
 | 2026-11-17 | D07 | Fabric rejected the already-used name `pl_platform_processing`. Test configuration renamed to `pl_platform_processing_empty_test`; stages and existing pipelines unchanged. | Reported `InvalidInput`, request ID `31637fe7-fc39-4590-afd9-931b40e27584`. Renamed test still requires an env0 plan/apply. | Operational validation pending |
 | 2026-11-17 | D07 | User confirmed creation succeeded. Next change grants the confirmed User principal pipeline Admin separately; stages remain empty and pipeline identity is preserved. | User success report and explicit principal confirmation in this conversation. Admin apply and workspace assignment tests remain pending. | Creation confirmed by user; Admin grant pending |
 | 2026-11-17 | D07 | Admin configuration converted to a list containing two confirmed Users. Existing singleton grant migrates to its identity key; second grant is added. Shared module supports lists while retaining legacy singleton compatibility. | User requested the second principal and confirmed its User type. Actual env0 plan/apply remains pending. | Operational validation pending |
+| 2026-11-19 | D07 | Diagnostic pipeline and Bash probe retired; Fabric deployment pipelines remain disabled. | User confirmed the Admin changes worked and requested deactivation. State retirement plan/apply remains pending. | Project owner; retirement not yet applied |
 | 2026-11-17 | G03 | In progress: per-file commits accepted; manual PR procedure documented. Final pipeline branch configuration and real PR/merge validation remain pending. | Explicit user acceptance in this conversation and the Step 2 procedure above; no PR created or merged as part of this documentation change. | Commit model accepted by project owner; operational validation pending |
 | 2026-11-17 | G03, G06 | Platform source copying into `code/` disabled by user decision; existing copy retained remotely through state retirement. Fabric notebook provisioning unchanged. | Mocked migration plan/apply and repeat plan passed without file destruction; real env0 apply pending. | Operational validation pending |
 | 2026-11-17 | G07-G09 | Scope agreed: two frameworks, pipeline artifact, CI/CD installation in DEV only. Implementation not started; library sources missing. | User decision; technical execution evidence pending. | Pending |
 
 ## References
 
-- [Active Platform DEV configuration](../configs/platform-automation-processing/dev.yaml).
+- [Active Platform FET configuration](../configs/platform-automation-processing/fet.yaml).
 - [AZDO scaffold, branches and pipelines](../modules/azdo/main.tf).
 - [Policy management condition and resources](../modules/azdo/policies.tf).
 - [Spark Environment creation](../modules/environment/main.tf).

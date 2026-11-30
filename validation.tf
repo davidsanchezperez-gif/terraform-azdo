@@ -10,6 +10,33 @@ resource "terraform_data" "contract" {
       error_message = "The selected environment must be declared in the YAML selected by config_path."
     }
     precondition {
+      condition = length(local.platform_additional_configs) == 0 || (
+        local.project_name == "platform-automation-processing" && contains(["FET", "DEV"], local.environment) &&
+        alltrue([
+          for env, config in local.platform_additional_configs :
+          contains(["FET", "INT", "DEV", "QUA", "PRD"], env) && env != local.environment &&
+          config.project.name == local.project_name && toset(config.environments) == toset([env])
+        ])
+      )
+      error_message = "Additional Fabric environments must be valid, distinct Platform Processing configurations loaded from FET or DEV."
+    }
+    precondition {
+      condition = alltrue([
+        for artifact in values(local.platform_additional_artifacts) :
+        contains(keys(local.workspaces_by_name), artifact.workspace) &&
+        (
+          artifact.workspace == "GLB ${artifact.target_environment} PLATFORM AUTOMATION${artifact.type == "lakehouse" ? "" : " PROCESSING"}" ||
+          (artifact.type == "data_pipeline" && artifact.workspace == "GLB ${artifact.target_environment} PLATFORM AUTOMATION")
+        ) &&
+        (artifact.type != "notebook" || try(
+          local.platform_additional_artifacts["${artifact.target_environment}/${artifact.environment}"].type == "environment" &&
+          local.platform_additional_artifacts["${artifact.target_environment}/${artifact.environment}"].workspace == artifact.workspace,
+          false
+        ))
+      ])
+      error_message = "Additional Fabric items must target their own environment's workspaces; notebooks must use a Spark Environment in the same workspace."
+    }
+    precondition {
       condition     = alltrue([for a in local.config.artifacts : contains(keys(local.artifact_phases), a.type)])
       error_message = "Only workspace, lakehouse, warehouse, environment, data_pipeline, notebook and deployment_pipeline artifacts are implemented."
     }

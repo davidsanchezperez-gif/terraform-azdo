@@ -5,10 +5,7 @@ locals {
   project_name = local.config.project.name
   layer        = local.config.project.layer
 
-  # Falls back to DEV whenever var.environment arrives empty (e.g. env0's
-  # own "environment" variable isn't configured) — matches the workspace
-  # currently targeted ("DDA DEV Fabric Automation SDG").
-  environment = var.environment != "" ? var.environment : "DEV"
+  environment = var.environment != "" ? var.environment : try(local.config.azure_devops.management_environment, "DEV")
 
   # Parameters for the current environment ("parameters.<ENV>" block in
   # selected YAML). Currently informational (capacity/admin group are owned

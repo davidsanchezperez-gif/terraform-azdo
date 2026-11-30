@@ -5,10 +5,10 @@ The sample configuration excludes this generic README from uploads to
 preserve the implementation repository's existing README.
 
 - `code/notebooks/`: optional initial notebook source copies, controlled by
-  `azure_devops.management.notebook_sources` (default `true`). Platform DEV
+  `azure_devops.management.notebook_sources` (default `true`). Platform FET
   disables copying; its existing copy is retained unmanaged without deletion.
 - `fabric/`: scaffold folder and, when `management.notebook_files` is enabled,
-  notebook definitions with resolved workspace/environment IDs. Platform DEV
+  notebook definitions with resolved workspace/environment IDs. Platform FET
   disables these Git definitions; notebook provisioning in Fabric is unaffected.
 - `configs/`: configuration consumed by the shared build/release templates.
 - `devops/`: build, PR quality and release pipelines.

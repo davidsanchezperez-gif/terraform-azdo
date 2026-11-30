@@ -91,7 +91,7 @@ module "environment" {
 
 module "deployment_pipeline" {
   source = "./modules/retired_deployment_pipeline"
-  for_each = local.project_name == "platform-automation-processing" && local.environment == "DEV" ? toset([
+  for_each = local.project_name == "platform-automation-processing" && contains(["FET", "DEV"], local.environment) ? toset([
     "pl_platform_processing",
     "pl_platform_lakehouse",
   ]) : toset([])
@@ -106,7 +106,7 @@ module "active_deployment_pipeline" {
   source = "./modules/retired_deployment_pipeline"
   for_each = setunion(
     toset([for a in try(local.artifacts_by_type["deployment_pipeline"], []) : a.name if !local.deployment_pipelines_enabled]),
-    local.project_name == "platform-automation-processing" && local.environment == "DEV" ? toset([
+    local.project_name == "platform-automation-processing" && contains(["FET", "DEV"], local.environment) ? toset([
       "pl_platform_processing_v2",
       "pl_platform_lakehouse_v2",
     ]) : toset([])
@@ -138,51 +138,23 @@ module "managed_deployment_pipeline" {
   depends_on = [module.azdo, module.lakehouse, module.warehouse, module.environment, module.data_pipeline, module.notebook]
 }
 
-# Keep workspace assignment outside this isolated pipeline test.
-resource "fabric_deployment_pipeline" "creation_test" {
-  for_each = try(local.config.deployment_pipeline_creation_test, null) == null ? {} : {
-    processing = local.config.deployment_pipeline_creation_test
-  }
-
-  display_name = each.value.name
-  description  = each.value.description
-  stages       = each.value.stages
-
-  depends_on = [terraform_data.contract]
-
+removed {
+  from = fabric_deployment_pipeline.creation_test
   lifecycle {
-    prevent_destroy = true
-    precondition {
-      condition     = length(each.value.stages) == 2
-      error_message = "The isolated deployment pipeline creation test requires exactly two stages."
-    }
-    precondition {
-      condition = alltrue([
-        for stage in each.value.stages :
-        try(stage.workspace, null) == null && try(stage.workspace_id, null) == null
-      ])
-      error_message = "The isolated deployment pipeline creation test must not assign workspaces."
-    }
+    destroy = false
   }
-
 }
 
-moved {
-  from = fabric_deployment_pipeline_role_assignment.creation_test_admin["processing"]
-  to   = fabric_deployment_pipeline_role_assignment.creation_test_admin["User:d8bd2c0a-6023-4000-a0e9-7a1914bafc49"]
+removed {
+  from = fabric_deployment_pipeline_role_assignment.creation_test_admin
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "fabric_deployment_pipeline_role_assignment" "creation_test_admin" {
-  for_each = {
-    for admin in try(local.config.deployment_pipeline_creation_test.admins, []) :
-    "${admin.type}:${lower(admin.id)}" => admin
-  }
-
-  deployment_pipeline_id = fabric_deployment_pipeline.creation_test["processing"].id
-  principal              = each.value
-  role                   = "Admin"
-
+removed {
+  from = terraform_data.fabric_dev_workspace_probe
   lifecycle {
-    prevent_destroy = true
+    destroy = false
   }
 }

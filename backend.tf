@@ -1,5 +1,6 @@
-# Remote backend (proposal section 3). One state per project and per
-# environment; SDG NEVER runs the real apply — env0 orchestrates the real
+# Remote backend (proposal section 3). Platform uses its FET state for all
+# five environments; other configurations retain their own states.
+# SDG NEVER runs the real apply — env0 orchestrates the real
 # backend and injects/manages its own backend configuration outside this
 # repo, so no backend block is declared here (avoids requiring
 # resource_group_name/storage_account_name/container_name/key locally).

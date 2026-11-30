@@ -492,6 +492,67 @@ run "reject_import_of_unmanaged_branch" {
   expect_failures = [var.config]
 }
 
+run "preserve_unmanaged_branch_and_policies" {
+  state_key = "preserve-unmanaged-branch"
+  command   = plan
+  module {
+    source = "./modules/azdo"
+  }
+  variables {
+    config = merge(yamldecode(file("./configs/platform-automation-processing/fet.yaml")).azure_devops, {
+      management = merge(yamldecode(file("./configs/platform-automation-processing/fet.yaml")).azure_devops.management, {
+        branch_permissions = true
+      })
+      branch_policy = merge(yamldecode(file("./configs/platform-automation-processing/fet.yaml")).azure_devops.branch_policy, {
+        branch                        = "Develop"
+        contributors_group_descriptor = "vssgp.test-group"
+      })
+    })
+  }
+  assert {
+    condition = (
+      output.managed_branch_names == toset(["feature/fet-1"]) &&
+      !output.branch_policies_managed &&
+      length(azuredevops_git_permissions.managed) == 0 &&
+      alltrue([for f in values(azuredevops_git_repository_file.scaffold) : f.branch == "refs/heads/feature/fet-1"])
+    )
+    error_message = "Unmanaged develop must have no managed branch, policy, permissions or scaffold writes."
+  }
+}
+
+run "reject_unmanaged_scaffold_branch" {
+  state_key = "invalid-unmanaged-scaffold"
+  command   = plan
+  module {
+    source = "./modules/azdo"
+  }
+  variables {
+    config = merge(yamldecode(file("./configs/platform-automation-processing/fet.yaml")).azure_devops, {
+      repository = merge(yamldecode(file("./configs/platform-automation-processing/fet.yaml")).azure_devops.repository, {
+        unmanaged_branches = ["FEATURE/FET-1"]
+      })
+    })
+  }
+  expect_failures = [var.config]
+}
+
+run "reject_import_of_externally_owned_branch" {
+  state_key = "invalid-unmanaged-import"
+  command   = plan
+  module {
+    source = "./modules/azdo"
+  }
+  variables {
+    config = merge(yamldecode(file("./configs/platform-automation-processing/fet.yaml")).azure_devops, {
+      repository = merge(yamldecode(file("./configs/platform-automation-processing/fet.yaml")).azure_devops.repository, {
+        existing_branches  = ["develop"]
+        unmanaged_branches = ["Develop"]
+      })
+    })
+  }
+  expect_failures = [var.config]
+}
+
 run "preserve_all_existing_branch_policies_and_permissions" {
   state_key = "preserve-existing-policies"
   command   = plan

@@ -1,6 +1,7 @@
 locals {
-  policy        = var.config.branch_policy
-  manage_policy = var.config.management.branch_policies && !contains(var.config.repository.existing_branches, local.policy.branch)
+  policy                    = var.config.branch_policy
+  externally_owned_branches = toset([for branch in setunion(var.config.repository.existing_branches, var.config.repository.unmanaged_branches) : lower(branch)])
+  manage_policy             = var.config.management.branch_policies && !contains(local.externally_owned_branches, lower(local.policy.branch))
 }
 
 removed {
@@ -171,7 +172,7 @@ resource "azuredevops_branch_policy_auto_reviewers" "managed" {
 }
 
 resource "azuredevops_git_permissions" "managed" {
-  count = var.config.management.branch_permissions && !contains(var.config.repository.existing_branches, local.policy.branch) && local.policy.contributors_group_descriptor != null ? 1 : 0
+  count = var.config.management.branch_permissions && !contains(local.externally_owned_branches, lower(local.policy.branch)) && local.policy.contributors_group_descriptor != null ? 1 : 0
 
   project_id    = var.config.project_id
   repository_id = data.azuredevops_git_repository.this.id
